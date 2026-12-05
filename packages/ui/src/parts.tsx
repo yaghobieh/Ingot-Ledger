@@ -51,6 +51,16 @@ export function FactRow({ label, value, mono = false }: { label: string; value: 
 /** The grey line under a change: "acme/shop · #412 · Blaze · Review tray". */
 export const metaOf = (t: T, c: Pick<LedgerChange, 'repo' | 'pr' | 'model' | 'source'>): string => [c.repo, c.pr !== undefined ? `#${c.pr}` : undefined, c.model, c.source ? t(c.source) : undefined].filter(Boolean).join(' · ');
 
+/** The repositories whose record chain is broken: a plain, loud sentence, because a report must not be signed for them. */
+export function ChainWarning({ repos, t }: { repos: readonly string[] | undefined; t: T }) {
+  if (!repos?.length) return null;
+  return (
+    <p className="lg-note lg-note--alert" role="alert">
+      {t('The record chain is broken in {repos}. A report cannot be signed for a broken chain.', { repos: repos.join(', ') })}
+    </p>
+  );
+}
+
 export const Chevron = () => (
   <span className="lg-row__chev" aria-hidden="true">
     ›

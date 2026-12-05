@@ -25,6 +25,8 @@ export const ROWS: readonly Row[] = [
   ['7 days', '7 días', '7 ימים'],
   ['30 days', '30 días', '30 ימים'],
   ['Quarter', 'Trimestre', 'רבעון'],
+  ['All time', 'Todo el tiempo', 'כל הזמן'],
+  ['The record chain is broken in {repos}. A report cannot be signed for a broken chain.', 'La cadena de registros está rota en {repos}. No se puede firmar un informe de una cadena rota.', 'שרשרת הרשומות שבורה ב-{repos}. אי אפשר לחתום על דוח עבור שרשרת שבורה.'],
   ['Export', 'Exportar', 'ייצוא'],
   ['AI changes', 'Cambios con IA', 'שינויי בינה מלאכותית'],
   ['Reviewed by a person', 'Revisados por una persona', 'נסקרו על ידי אדם'],

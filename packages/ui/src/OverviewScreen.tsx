@@ -1,5 +1,5 @@
 import { TIER_LABEL, CHANGE_STATUS, RANGES, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
-import { Chevron, Group, Segmented, Status, metaOf } from './parts';
+import { ChainWarning, Chevron, Group, Segmented, Status, metaOf } from './parts';
 import { tChangeTitle, useT } from './i18n';
 
 export interface OverviewScreenProps {
@@ -41,6 +41,7 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
           </div>
         ))}
       </div>
+      <ChainWarning repos={data.brokenRepos} t={t} />
       {data.sample && data.entitlements && !data.entitlements.record ? (
         <p className="lg-note">
           {t('Your plan ({plan}) shows a preview with sample data. Recording your AI changes is included from {tier}.', { plan: data.entitlements.label, tier: TIER_LABEL.lite })}

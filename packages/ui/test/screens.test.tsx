@@ -235,3 +235,13 @@ describe('Show in Finder after an export', () => {
     expect(html('darwin', false)).not.toContain('Show in Finder');
   });
 });
+
+describe('a broken chain is said loudly', () => {
+  const broken = { ...SAMPLE, sample: false, brokenRepos: ['acme/api'] };
+  it('on the overview and on the reports, as an alert', () => {
+    for (const html of [renderToStaticMarkup(<OverviewScreen data={broken} range="all" onRange={noop} />), renderToStaticMarkup(<ReportsScreen data={broken} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} />)]) {
+      expect(html).toMatch(/role="alert"[^>]*>The record chain is broken in acme\/api\./);
+    }
+    expect(renderToStaticMarkup(<OverviewScreen data={SAMPLE} range="all" onRange={noop} />)).not.toContain('record chain is broken');
+  });
+});

@@ -88,6 +88,8 @@ export interface LedgerData {
   licenseChecked?: boolean;
   /** The hash chain of the repo checks out. */
   chainOk: boolean;
+  /** The repositories whose hash chain does not check out (set only when there are some), so the screens can name them. */
+  brokenRepos?: string[];
   /** Reviewed changes left out of the AI changes because they carry no Ingot agent marker (real data only). */
   unmarkedReviews?: number;
   changes: LedgerChange[];
