@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { buildLedgerData, exportSbom, readLockfile, unlicensed, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
+import { buildLedgerData, exportSbom, reportPdf, readLockfile, unlicensed, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
 import { fileDigest, generateSigningKey, signReport, verifyChain, verifyReport, type ChainRecord } from '@ingot-ledger/core/report';
 import type { ExportReportRequest, ExportResult } from '../shared/ipc';
 
@@ -48,7 +48,7 @@ const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').
 const err = (message: string): ExportResult => ({ ok: false, reason: 'error', message });
 
 /** Writes a new file; never overwrites an existing one (a numbered name is used instead). Returns the path written. */
-async function writeNew(dir: string, name: string, text: string): Promise<string> {
+async function writeNew(dir: string, name: string, text: string | Uint8Array): Promise<string> {
   const dot = name.lastIndexOf('.');
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : '';
@@ -146,6 +146,8 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
     const files: string[] = [];
     for (const f of sboms) files.push(await writeNew(dir, f.name, f.text));
     files.push(await writeNew(dir, `${slug(req.repo)}-report-${day(deps.now())}.json`, `${JSON.stringify(signed, null, 2)}\n`));
+    // The PDF repeats the signed report for people; the JSON stays the thing that is verified, so the PDF is never written without it.
+    if (req.pdf) files.push(await writeNew(dir, `${slug(req.repo)}-report-${day(deps.now())}.pdf`, reportPdf(signed, records)));
     return { ok: true, files };
   } catch (e) {
     return err(e instanceof Error ? e.message : 'The report could not be written.');

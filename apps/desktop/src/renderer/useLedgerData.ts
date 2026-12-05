@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SAMPLE, type LedgerData } from '@ingot-ledger/core';
 import type { ExportKind, ExportStatus } from '@ingot-ledger/ui';
-import type { ExportResult, LedgerBridge, LoadResult } from '../shared/ipc';
+import type { ExportReportRequest, ExportResult, LedgerBridge, LoadResult } from '../shared/ipc';
 
 export interface UseLedgerData {
   data: LedgerData;
@@ -20,6 +20,9 @@ const REASON: Record<Extract<ExportResult, { ok: false }>['reason'], string> = {
   chain_broken: 'The record chain is broken, so no report was signed.',
   error: 'The files could not be written.',
 };
+
+/** The request for the signed report; the PDF button asks for the PDF next to it. */
+export const reportRequest = (kind: ExportKind, repo: string, includeSbom: boolean): ExportReportRequest => ({ repo, includeSbom, ...(kind === 'pdf' ? { pdf: true } : {}) });
 
 /** What a finished export says. Cancelling says nothing. */
 export const exportMessage = (r: ExportResult): ExportStatus => {
@@ -57,7 +60,7 @@ export function useLedgerData(bridge: LedgerBridge, signedInAs: string | undefin
       setExporting({ busy: true });
       const done = (r: ExportResult) => setExporting(exportMessage(r));
       const failed = () => setExporting({ busy: false, error: true, message: REASON.error });
-      (kind === 'sbom' ? bridge.data.exportSbom(current) : bridge.data.exportReport({ repo: current, includeSbom })).then(done, failed);
+      (kind === 'sbom' ? bridge.data.exportSbom(current) : bridge.data.exportReport(reportRequest(kind, current, includeSbom))).then(done, failed);
     },
     [bridge, current],
   );

@@ -35,6 +35,12 @@ describe('IPC', () => {
     expect(session.signIn).not.toHaveBeenCalled();
   });
 
+  it('passes the pdf switch through and refuses one that is not a boolean', async () => {
+    await handlers.get(IPC.exportReport)!(app, { repo: 'acme/shop', includeSbom: false, pdf: true });
+    expect(ledger.exportReport).toHaveBeenLastCalledWith({ repo: 'acme/shop', includeSbom: false, pdf: true });
+    await expect((handlers.get(IPC.exportReport) as never as (e: unknown, a: unknown) => Promise<unknown>)(app, { repo: 'acme/shop', includeSbom: false, pdf: 'yes' })).rejects.toThrow(/Invalid/);
+    ledger.exportReport.mockClear();
+  });
   it('checks what the renderer sends to the exports before running them', async () => {
     await handlers.get(IPC.exportSbom)!(app, 'acme/shop');
     expect(ledger.exportSbom).toHaveBeenCalledWith('acme/shop');

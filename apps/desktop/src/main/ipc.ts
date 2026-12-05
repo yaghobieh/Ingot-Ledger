@@ -32,7 +32,7 @@ export function registerIpc(ipc: IpcMainLike, deps: { session: AccountSession; l
   ipc.handle(IPC.exportSbom, guard((repo) => (typeof repo === 'string' && repo.length > 0 && repo.length < 300 ? deps.ledger.exportSbom(repo) : Promise.reject(new Error('Invalid repository.')))));
   ipc.handle(IPC.exportReport, guard((req) => {
     const r = req as Partial<ExportReportRequest> | null;
-    if (!r || typeof r.repo !== 'string' || r.repo.length === 0 || r.repo.length >= 300 || typeof r.includeSbom !== 'boolean') return Promise.reject(new Error('Invalid export request.'));
-    return deps.ledger.exportReport({ repo: r.repo, includeSbom: r.includeSbom });
+    if (!r || typeof r.repo !== 'string' || r.repo.length === 0 || r.repo.length >= 300 || typeof r.includeSbom !== 'boolean' || (r.pdf !== undefined && typeof r.pdf !== 'boolean')) return Promise.reject(new Error('Invalid export request.'));
+    return deps.ledger.exportReport({ repo: r.repo, includeSbom: r.includeSbom, ...(r.pdf ? { pdf: true } : {}) });
   }));
 }

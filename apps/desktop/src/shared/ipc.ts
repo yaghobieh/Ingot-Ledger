@@ -31,6 +31,8 @@ export interface ExportReportRequest {
   repo: string;
   /** Ask for lock files and put the SBOM in the report. */
   includeSbom: boolean;
+  /** Also write a PDF of the signed report next to the signed JSON. */
+  pdf?: boolean;
 }
 
 /** What the preload exposes as `window.ledger`. */
