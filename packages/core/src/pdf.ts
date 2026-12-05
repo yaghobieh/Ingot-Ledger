@@ -16,6 +16,7 @@ export interface PdfReport {
     chain: { head: string; records: number; firstSeq: number; lastSeq: number };
     counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number; unmarkedReviews?: number };
     files: { name: string; sha256: string }[];
+    signedWith?: string;
   };
   bodyHash: string;
   alg: string;
@@ -141,7 +142,12 @@ function layout(report: PdfReport, records: readonly PdfRecord[]): Line[] {
   mono(report.bodyHash);
   text('Signature (base64):');
   for (const part of wrap(report.signature, 80)) mono(part, 8);
-  text('Signed with a key kept on the computer that made this report (an interim local key). The signature shows the report was not changed after it was signed. It does not show who signed it. To check it, verify the signed JSON file that came with this PDF: its body hash and signature match the ones above.', { gap: 8 });
+  const statement = body.signedWith === 'ingot_server'
+    ? 'Signed by the Ingot account service, which checked that the record chain is intact and is the one named above. The counts and file hashes are as the app measured them. Its public key is published by Ingot, so this can be checked offline: compare the key id above with the published one.'
+    : body.signedWith === 'own_key'
+      ? 'Signed with the key of the organization that made this report (its own key). The signature shows the report was not changed after it was signed; the organization decides who holds that key.'
+      : 'Signed with a key kept on the computer that made this report (an older interim local key). The signature shows the report was not changed after it was signed, not who signed it.';
+  text(`${statement} To check it, verify the signed JSON file that came with this PDF: its body hash and signature match the ones above.`, { gap: 8 });
 
   if (records.length > 0) {
     head('Records');

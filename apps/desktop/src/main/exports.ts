@@ -1,27 +1,70 @@
 import { randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { buildLedgerData, exportSbom, reportPdf, readLockfile, unlicensed, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
-import { fileDigest, generateSigningKey, signReport, verifyChain, verifyReport, type ChainRecord } from '@ingot-ledger/core/report';
+import { assembleSignedReport, fileDigest, reportBody, signReport, verifyChain, verifyReport, type ChainRecord, type ReportBody, type SignedReport } from '@ingot-ledger/core/report';
 import type { ExportReportRequest, ExportResult } from '../shared/ipc';
 
 /**
- * The local signing key (interim, IDEA-1422). One key per install, kept as a file in the app's own folder, readable by this OS user only.
- * It is not the OS secret store. Where the real signing key lives is a decision for John; until then a report says it was signed with a local key.
+ * Who signs a report (IDEA-1447). By default the Ingot account service does, the way it handles sign-in: the key is on the server and its
+ * public key is published, so nothing secret is on this computer. A customer with its own key (enterprise, off by default) signs here instead.
  */
-export class SigningKeyStore {
-  constructor(private readonly file: string) {}
+export interface ReportSigner {
+  kind: 'ingot_server' | 'own_key';
+  /** The signed report for these records; throws a message the person can read. The report is checked again by the caller. */
+  sign(repo: string, body: Omit<ReportBody, 'chain' | 'signedWith'>, records: readonly ChainRecord[]): Promise<SignedReport>;
+}
 
-  /** The private key (PEM), created on first use. Never logged. */
-  private(): string {
-    if (existsSync(this.file)) return readFileSync(this.file, 'utf8');
-    mkdirSync(dirname(this.file), { recursive: true });
-    const { privateKey } = generateSigningKey();
-    writeFileSync(this.file, privateKey, { mode: 0o600 });
-    chmodSync(this.file, 0o600);
-    return privateKey;
-  }
+export interface ServerSigning {
+  sign(repo: string, body: ReportBody): Promise<{ bodyHash: string; alg: string; signature: string; publicKey: string; keyId: string }>;
+}
+
+const SIGN_REFUSED: Record<string, string> = {
+  signing_not_configured: 'Report signing is not set up on the Ingot server yet. Nothing was signed.',
+  chain_changed: 'New records arrived while the report was being made. Try again.',
+  chain_broken: 'The server found the record chain broken. A report cannot be signed.',
+  no_records: 'The server has no records for this repository.',
+  invalid_report: 'The server did not accept the report.',
+};
+
+/** Signs through the Ingot account service. */
+export function serverSigner(api: ServerSigning): ReportSigner {
+  return {
+    kind: 'ingot_server',
+    async sign(repo, body, records) {
+      const full = reportBody({ ...body, signedWith: 'ingot_server' }, records);
+      let sig;
+      try {
+        sig = await api.sign(repo, full);
+      } catch (e) {
+        const code = (e as { code?: unknown }).code;
+        if (typeof code === 'string') throw new Error(SIGN_REFUSED[code] ?? `The Ingot server refused to sign (${code}).`);
+        throw e;
+      }
+      return assembleSignedReport(full, sig);
+    },
+  };
+}
+
+/**
+ * The enterprise "own key" option: a PEM file the customer provides (LEDGER_OWN_SIGNING_KEY_FILE). Read only, never created and never copied;
+ * the private key is not logged. Not the OS key store.
+ */
+export function ownKeySigner(file: string): ReportSigner {
+  return {
+    kind: 'own_key',
+    async sign(_repo, body, records) {
+      if (!existsSync(file)) throw new Error('The signing key file set in LEDGER_OWN_SIGNING_KEY_FILE was not found.');
+      return signReport({ ...body, signedWith: 'own_key' }, records, readFileSync(file, 'utf8'));
+    },
+  };
+}
+
+/** Own key only when the customer asked for it; otherwise the Ingot account service. */
+export function chooseSigner(env: Record<string, string | undefined>, api: ServerSigning): ReportSigner {
+  const file = env.LEDGER_OWN_SIGNING_KEY_FILE?.trim();
+  return file ? ownKeySigner(file) : serverSigner(api);
 }
 
 export interface Dialogs {
@@ -38,7 +81,7 @@ export interface RecordSource {
 export interface ExportDeps {
   dialogs: Dialogs;
   api: RecordSource;
-  keys: SigningKeyStore;
+  signer: ReportSigner;
   now: () => number;
   /** True when the screens show the sample: nothing real to export. */
   isSample: () => boolean;
@@ -104,7 +147,7 @@ export async function runExportSbom(repo: string, deps: ExportDeps): Promise<Exp
 
 /**
  * Download the signed report of one repo: the records are read, the whole hash chain is checked (a broken chain is never signed), the report
- * is signed with the local key and checked again before it is written. With `includeSbom` the SBOM files go next to it and the report holds their SHA-256.
+ * is signed (by the Ingot account service, or the customer own key) and checked again before it is written. With `includeSbom` the SBOM files go next to it and the report holds their SHA-256.
  */
 export async function runExportReport(req: ExportReportRequest, deps: ExportDeps): Promise<ExportResult> {
   if (deps.isSample()) return { ok: false, reason: 'sample', message: 'Sign in with an account that has Ledger turned on to export real data.' };
@@ -126,7 +169,8 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
     const sboms = req.includeSbom ? await sbomFiles(req.repo, 'unreleased', comps, deps) : [];
     const view = buildLedgerData({ org: '', now: deps.now(), repos: [{ repo: req.repo, records, chainOk: true }] });
     const day = (t: number) => new Date(t).toISOString().slice(0, 10);
-    const signed = signReport(
+    const signed = await deps.signer.sign(
+      req.repo,
       {
         version: 1,
         repo: req.repo,
@@ -138,7 +182,6 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
         files: sboms.map((f) => fileDigest(f.name, f.text)),
       },
       records,
-      deps.keys.private(),
     );
     const verdict = verifyReport(signed, { records });
     if (!verdict.ok) return err(`The report did not verify after signing (${verdict.problems.join(', ')}). Nothing was written.`);

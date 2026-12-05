@@ -86,7 +86,7 @@ describe('Reports downloads', () => {
   it('real records: the PDF, the signed report and the SBOM are on, and the note says what the signature means', () => {
     const h = html({ data: real, onExport: noop });
     expect(buttons(h)).toEqual([['Download PDF', false], ['Signed report', false], ['SBOM', false]]);
-    expect(h).toContain('kept on this computer');
+    expect(h).toContain('Ingot account service signs the report');
     expect(h).not.toContain('sample data');
   });
   it('no handler, or an export running, turns them off; the result is announced', () => {

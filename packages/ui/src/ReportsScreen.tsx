@@ -99,7 +99,13 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
             </button>
           </div>
           {data.sample ? <p className="lg-note">Downloads need real records. This is a preview with sample data.</p> : null}
-          {!data.sample ? <p className="lg-note">The report is signed with a key kept on this computer. It shows the file was not changed after it was saved, not who saved it.</p> : null}
+          {!data.sample ? (
+            <p className="lg-note">
+              {r.signedBy === 'your own key'
+                ? 'The report is signed with your own key. It shows the file was not changed after it was signed.'
+                : 'The Ingot account service signs the report after checking that the record chain is intact. Its public key is published, so anyone can check the report offline.'}
+            </p>
+          ) : null}
           {exporting?.message ? (
             <p className="lg-note" role={exporting.error ? 'alert' : 'status'}>
               {exporting.message}

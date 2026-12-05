@@ -22,7 +22,7 @@ Part 2 (desktop wiring and downloads) follows in its own PR.
 - The Reports screen has a repository picker when there is more than one repository; the preview and the downloads follow the picked one.
 
 ## Downloads
-- **Signed report**: reads the records of the repo, refuses a broken chain, signs with the local key, verifies the result against the records before writing, writes `<repo>-report-<date>.json`. With "SBOM" included it asks for the project's lock file(s) and writes both SBOM files next to it; the report holds their SHA-256.
+- **Signed report**: reads the records of the repo, refuses a broken chain, is signed by the Ingot account service (IDEA-1447; the old local key is gone), verifies the result against the records before writing, writes `<repo>-report-<date>.json`. With "SBOM" included it asks for the project's lock file(s) and writes both SBOM files next to it; the report holds their SHA-256.
 - **SBOM**: CycloneDX and SPDX from the chosen lock files.
 - Never overwrites a file (a numbered name is used). The sample can never be exported: the main process remembers whether the last load was real.
 - **Interim signing key** (IDEA-1422 stays open for John): one key per install, a file in the app's own folder, owner-read only, not an OS key store. The screen says the signature shows the file was not changed after it was saved, not who saved it.

@@ -1,15 +1,24 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { CHAIN_GENESIS, recordHash, verifyReport, type ChainRecord, type SignedReport } from '@ingot-ledger/core/report';
-import { SigningKeyStore, runExportReport, runExportSbom, type Dialogs } from '../src/main/exports';
-import { LedgerApi } from '../src/main/ledger-api';
+import { createHash, createPrivateKey, createPublicKey, sign as edSign } from 'node:crypto';
+import { CHAIN_GENESIS, canonicalJson, generateSigningKey, recordHash, verifyReport, type ChainRecord, type ReportBody, type SignedReport } from '@ingot-ledger/core/report';
+import { chooseSigner, ownKeySigner, runExportReport, runExportSbom, serverSigner, type Dialogs } from '../src/main/exports';
+import { LedgerApi, SignRefusedError } from '../src/main/ledger-api';
 import { createLedgerHandlers, orgLabel } from '../src/main/ledger-main';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
+
+/** The server's signing, as ingot-server does it (IDEA-1447): a key only the "server" has, a body hash over the canonical body, Ed25519. */
+const SERVER_KEY = generateSigningKey();
+const serverSignature = (body: ReportBody) => {
+  const bodyHash = createHash('sha256').update(canonicalJson(body)).digest('hex');
+  const publicKey = createPublicKey(createPrivateKey(SERVER_KEY.privateKey)).export({ type: 'spki', format: 'pem' }).toString();
+  return { bodyHash, alg: 'Ed25519', signature: edSign(null, Buffer.from(bodyHash, 'hex'), createPrivateKey(SERVER_KEY.privateKey)).toString('base64'), publicKey, keyId: createHash('sha256').update(publicKey.trim()).digest('hex').slice(0, 16) };
+};
 
 function chain(repo: string, n: number): ChainRecord[] {
   const out: ChainRecord[] = [];
@@ -24,7 +33,7 @@ function chain(repo: string, n: number): ChainRecord[] {
 }
 
 /** A local server with the routes and answers of ingot-server's ledger (IDEA-1418). */
-function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]> }): Promise<{ server: Server; url: string; calls: string[] }> {
+function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean }): Promise<{ server: Server; url: string; calls: string[] }> {
   const calls: string[] = [];
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -32,6 +41,19 @@ function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]> }
     const send = (status: number, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (req.headers.authorization !== 'Bearer tok') return send(401, { error: 'unauthorized' });
     if (!opts.flag) return send(404, { error: 'not_found' });
+    if (url.pathname === '/v1/ledger/sign' && req.method === 'POST') {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        if (opts.signing === false) return send(503, { error: 'signing_not_configured' });
+        const { repo, body } = JSON.parse(raw) as { repo: string; body: ReportBody };
+        const last = opts.data[repo]?.at(-1);
+        if (!last || body.chain.head !== last.hash) return send(409, { error: 'chain_changed' });
+        if (body.signedWith !== 'ingot_server') return send(400, { error: 'invalid_report' });
+        send(200, serverSignature(body));
+      });
+      return;
+    }
     if (url.pathname === '/v1/ledger/repos') return send(200, { repos: Object.keys(opts.data) });
     if (url.pathname === '/v1/ledger/records') {
       const all = opts.data[url.searchParams.get('repo') ?? ''] ?? [];
@@ -112,7 +134,7 @@ describe('exports', () => {
     return p;
   };
   const dialogs = (locks: string[] | undefined, folder: string | undefined): Dialogs => ({ pickLockfiles: async () => locks, pickFolder: async () => folder });
-  const deps = (records: ChainRecord[], d: Dialogs, keyDir: string, sample = false) => ({ dialogs: d, api: { records: async () => records }, keys: new SigningKeyStore(join(keyDir, 'k', 'signing-key.pem')), now: () => NOW, isSample: () => sample });
+  const deps = (records: ChainRecord[], d: Dialogs, keyDir: string, sample = false) => ({ dialogs: d, api: { records: async () => records }, signer: serverSigner({ sign: async (_repo: string, body: ReportBody) => serverSignature(body) }), now: () => NOW, isSample: () => sample });
 
   it('signed report with the SBOM: files written, report verifies against the records, digests match', async () => {
     const work = tmp(); const out = tmp(); const records = chain('acme/shop', 3);
@@ -168,15 +190,51 @@ describe('exports', () => {
     expect(r).toMatchObject({ ok: false, reason: 'chain_broken' });
     expect(readdirSync(out)).toEqual([]);
   });
-  it('the local key is made once, readable by this user only, and reused', async () => {
-    const work = tmp(); const records = chain('acme/shop', 2);
-    const d = deps(records, dialogs([lock(work)], tmp()), work);
-    await runExportReport({ repo: 'acme/shop', includeSbom: false }, d);
-    const keyFile = join(work, 'k', 'signing-key.pem');
-    expect(statSync(keyFile).mode & 0o777).toBe(0o600);
-    const first = readFileSync(keyFile, 'utf8');
-    await runExportReport({ repo: 'acme/shop', includeSbom: false }, { ...d, dialogs: dialogs(undefined, tmp()) });
-    expect(readFileSync(keyFile, 'utf8')).toBe(first);
+  it('signed by the Ingot account service: the report says so, checks with the published key, and no key file is made on this computer', async () => {
+    const work = tmp(); const out = tmp(); const records = chain('acme/shop', 2);
+    await runExportReport({ repo: 'acme/shop', includeSbom: false, pdf: true }, deps(records, dialogs(undefined, out), work));
+    const report = JSON.parse(readFileSync(join(out, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport;
+    expect(report.body.signedWith).toBe('ingot_server');
+    expect(report.publicKey).toBe(serverSignature(report.body).publicKey);
+    expect(verifyReport(report, { records, trustedKeyId: serverSignature(report.body).keyId })).toEqual({ ok: true, problems: [] });
+    expect(readdirSync(work)).toEqual([]);
+    expect(readFileSync(join(out, 'acme-shop-report-2026-12-05.pdf')).toString('latin1')).toContain('Signed by the Ingot account service');
+    expect(JSON.stringify(report)).not.toContain('PRIVATE');
+  });
+  it('a server that refuses to sign gives a readable message and nothing is written', async () => {
+    const work = tmp(); const out = tmp(); const records = chain('acme/shop', 2);
+    const refuse = (code: string) => ({ ...deps(records, dialogs(undefined, out), work), signer: serverSigner({ sign: async () => { throw new SignRefusedError(code, 503); } }) });
+    expect(await runExportReport({ repo: 'acme/shop', includeSbom: false }, refuse('signing_not_configured'))).toMatchObject({ ok: false, reason: 'error', message: expect.stringContaining('not set up on the Ingot server') });
+    expect(await runExportReport({ repo: 'acme/shop', includeSbom: false }, refuse('chain_changed'))).toMatchObject({ ok: false, message: expect.stringContaining('Try again') });
+    expect(readdirSync(out)).toEqual([]);
+  });
+  it('a signature that does not belong to the report is not written', async () => {
+    const work = tmp(); const out = tmp(); const records = chain('acme/shop', 2);
+    const wrong = { ...deps(records, dialogs(undefined, out), work), signer: serverSigner({ sign: async (_r: string, body: ReportBody) => ({ ...serverSignature(body), signature: Buffer.alloc(64).toString('base64') }) }) };
+    expect(await runExportReport({ repo: 'acme/shop', includeSbom: false }, wrong)).toMatchObject({ ok: false, message: expect.stringContaining('bad_signature') });
+    expect(readdirSync(out)).toEqual([]);
+  });
+  it('own key (enterprise, off unless chosen): signs with the customer file, never creates or changes it', async () => {
+    const work = tmp(); const out = tmp(); const records = chain('acme/shop', 2);
+    const keyFile = join(work, 'own.pem');
+    const missing = { ...deps(records, dialogs(undefined, out), work), signer: ownKeySigner(keyFile) };
+    expect(await runExportReport({ repo: 'acme/shop', includeSbom: false }, missing)).toMatchObject({ ok: false, message: expect.stringContaining('was not found') });
+    expect(readdirSync(work)).toEqual([]);
+    const own = generateSigningKey();
+    writeFileSync(keyFile, own.privateKey, { mode: 0o600 });
+    expect(await runExportReport({ repo: 'acme/shop', includeSbom: false, pdf: true }, missing)).toMatchObject({ ok: true });
+    const report = JSON.parse(readFileSync(join(out, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport;
+    expect(report.body.signedWith).toBe('own_key');
+    expect(report.publicKey.trim()).toBe(own.publicKey.trim());
+    expect(verifyReport(report, { records }).ok).toBe(true);
+    expect(readFileSync(join(out, 'acme-shop-report-2026-12-05.pdf')).toString('latin1')).toContain('own key');
+    expect(readFileSync(keyFile, 'utf8')).toBe(own.privateKey);
+  });
+  it('the signer is the server unless the customer sets their own key file', () => {
+    const api = { sign: async () => serverSignature({} as ReportBody) };
+    expect(chooseSigner({}, api).kind).toBe('ingot_server');
+    expect(chooseSigner({ LEDGER_OWN_SIGNING_KEY_FILE: '  ' }, api).kind).toBe('ingot_server');
+    expect(chooseSigner({ LEDGER_OWN_SIGNING_KEY_FILE: '/keys/own.pem' }, api).kind).toBe('own_key');
   });
   it('never overwrites a file that is already there', async () => {
     const work = tmp(); const out = tmp(); const records = chain('acme/shop', 1);
@@ -224,7 +282,7 @@ describe('handlers', () => {
   it('exports stay refused until real records were loaded, and load on the flag-off server keeps them refused', async () => {
     const off = await fakeServer({ flag: false, data: {} });
     const out = tmp();
-    const h = createLedgerHandlers({ api: api(off.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => undefined, pickFolder: async () => out }, keys: new SigningKeyStore(join(out, 'k.pem')), now: () => NOW });
+    const h = createLedgerHandlers({ api: api(off.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => undefined, pickFolder: async () => out }, signer: serverSigner(api(off.url)), now: () => NOW });
     expect(await h.exportReport({ repo: 'acme/shop', includeSbom: false })).toMatchObject({ ok: false, reason: 'sample' });
     expect((await h.load()).source).toBe('sample');
     expect(await h.exportSbom('acme/shop')).toMatchObject({ ok: false, reason: 'sample' });
@@ -234,11 +292,26 @@ describe('handlers', () => {
     const records = chain('acme/shop', 2);
     const on = await fakeServer({ flag: true, data: { 'acme/shop': records } });
     const out = tmp();
-    const h = createLedgerHandlers({ api: api(on.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => undefined, pickFolder: async () => out }, keys: new SigningKeyStore(join(out, 'k', 'k.pem')), now: () => NOW });
+    const h = createLedgerHandlers({ api: api(on.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => undefined, pickFolder: async () => out }, signer: serverSigner(api(on.url)), now: () => NOW });
     const loaded = await h.load();
     expect(loaded).toMatchObject({ source: 'server' });
     expect(loaded.data.org).toBe('acme.com');
     expect(await h.exportReport({ repo: 'acme/shop', includeSbom: false })).toMatchObject({ ok: true });
+    // signed through the real HTTP call to the (fake) server
+    const written = readdirSync(out).find((f) => f.endsWith('.json'))!;
+    const report = JSON.parse(readFileSync(join(out, written), 'utf8')) as SignedReport;
+    expect(verifyReport(report, { records })).toEqual({ ok: true, problems: [] });
+    expect(on.calls).toContain('POST /v1/ledger/sign');
+    await new Promise<void>((r) => on.server.close(() => r()));
+  });
+  it('the server has no signing key: the export says so and writes nothing', async () => {
+    const records = chain('acme/shop', 2);
+    const on = await fakeServer({ flag: true, data: { 'acme/shop': records }, signing: false });
+    const out = tmp();
+    const h = createLedgerHandlers({ api: api(on.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => undefined, pickFolder: async () => out }, signer: serverSigner(api(on.url)), now: () => NOW });
+    await h.load();
+    expect(await h.exportReport({ repo: 'acme/shop', includeSbom: false })).toMatchObject({ ok: false, message: expect.stringContaining('not set up on the Ingot server') });
+    expect(readdirSync(out)).toEqual([]);
     await new Promise<void>((r) => on.server.close(() => r()));
   });
   it('labels the organisation from the email', () => {

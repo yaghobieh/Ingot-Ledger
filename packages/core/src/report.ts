@@ -92,6 +92,8 @@ export interface ReportBody {
   counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number; /** Reviewed changes with no Ingot agent marker, left out of `changes` (IDEA-1441). Present only when there are some, so older reports read the same. */ unmarkedReviews?: number };
   /** SHA-256 of each exported file (the SBOMs), so the report vouches for them. */
   files: { name: string; sha256: string }[];
+  /** Who signed: the Ingot account service (its public key is published) or the customer's own key (enterprise). Absent on older reports (a local interim key). */
+  signedWith?: 'ingot_server' | 'own_key';
 }
 
 export interface SignedReport {
@@ -118,6 +120,19 @@ export function chainSummary(records: readonly ChainRecord[]): ReportBody['chain
 }
 
 /** Build the report for a repo. Refuses to sign when the chain is broken: a report must not vouch for a record that was changed. */
+/** The body as signed, with the chain part computed from the records. */
+export function reportBody(body: Omit<ReportBody, 'chain'>, records: readonly ChainRecord[]): ReportBody {
+  const check = verifyChain(records);
+  if (!check.ok) throw new Error(`The record chain is broken at record ${check.brokenAt}. A report cannot be signed.`);
+  return { ...body, chain: chainSummary(records) };
+}
+
+/** A signature made elsewhere (the Ingot account service) put together with its body. Not trusted until `verifyReport` passes. */
+export function assembleSignedReport(body: ReportBody, sig: { bodyHash: string; alg: string; signature: string; publicKey: string; keyId: string }): SignedReport {
+  if (sig.alg !== 'Ed25519') throw new Error(`Unsupported signature algorithm ${sig.alg}.`);
+  return { body, bodyHash: sig.bodyHash, alg: 'Ed25519', signature: sig.signature, publicKey: sig.publicKey, keyId: sig.keyId };
+}
+
 export function signReport(body: Omit<ReportBody, 'chain'>, records: readonly ChainRecord[], privateKeyPem: string): SignedReport {
   const check = verifyChain(records);
   if (!check.ok) throw new Error(`The record chain is broken at record ${check.brokenAt}. A report cannot be signed.`);
