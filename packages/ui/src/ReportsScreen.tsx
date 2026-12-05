@@ -1,6 +1,6 @@
 import { includes, inRange, needsPlan, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { Logo } from './Logo';
-import { FactRow, Group } from './parts';
+import { ChainWarning, FactRow, Group } from './parts';
 import { tNote, tServerMessage, useT } from './i18n';
 
 export type IncludeKey = 'records' | 'licenses' | 'sbom' | 'integrity';
@@ -107,6 +107,7 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
               {t('SBOM')}
             </button>
           </div>
+          <ChainWarning repos={data.brokenRepos} t={t} />
           {data.sample ? <p className="lg-note">{t('Downloads need real records. This is a preview with sample data.')}</p> : null}
           {!data.sample && (data.repos?.length ?? 0) === 0 ? <p className="lg-note">{t('There are no records to export yet. Downloads turn on once a repository has its first record.')}</p> : null}
           {!data.sample && plan && !(plan.signedReport && plan.pdf) ? (

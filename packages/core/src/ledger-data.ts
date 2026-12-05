@@ -75,7 +75,9 @@ function toChange(repo: string, all: readonly ServerRecord[], now: number): Ledg
   if (reviewer) approvals.push({ label: 'Reviewed', who: reviewer });
   if (approver && approver !== reviewer) approvals.push({ label: 'Approved', who: approver });
   else if (approver) approvals[0] = { label: 'Reviewed and approved', who: approver };
-  const ageDays = Math.max(0, Math.floor((now - new Date(last.ts).getTime()) / DAY));
+  // A timestamp that cannot be read must not hide the change from every range (NaN is never within a range): it counts as today.
+  const age = Math.floor((now - new Date(last.ts).getTime()) / DAY);
+  const ageDays = Number.isFinite(age) ? Math.max(0, age) : 0;
   return {
     id: `${slug(repo)}-${last.seq}`,
     title: changeTitle(last.changeId),
@@ -145,6 +147,7 @@ export function buildLedgerData(input: BuildInput): LedgerData {
     reports: Object.fromEntries(input.repos.map((r) => [r.repo, scope(r.repo, [r])])),
     licenseChecked: false,
     chainOk: input.repos.every((r) => r.chainOk),
+    ...(input.repos.some((r) => !r.chainOk) ? { brokenRepos: input.repos.filter((r) => !r.chainOk).map((r) => r.repo) } : {}),
     ...(unmarked > 0 ? { unmarkedReviews: unmarked } : {}),
     changes,
     findings: [],

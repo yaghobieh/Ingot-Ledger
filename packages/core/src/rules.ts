@@ -1,10 +1,12 @@
 import type { FindingState, LedgerChange, LicenseFinding, Tone } from './model.js';
 
-export type RangeKey = '7d' | '30d' | 'quarter';
+export type RangeKey = '7d' | '30d' | 'quarter' | 'all';
 export const RANGES: { key: RangeKey; label: string; days: number }[] = [
   { key: '7d', label: '7 days', days: 7 },
   { key: '30d', label: '30 days', days: 30 },
   { key: 'quarter', label: 'Quarter', days: 92 },
+  // Without it a change older than a quarter could not be seen anywhere.
+  { key: 'all', label: 'All time', days: Number.POSITIVE_INFINITY },
 ];
 
 export const FINDING_STATES: { key: FindingState; label: string }[] = [
