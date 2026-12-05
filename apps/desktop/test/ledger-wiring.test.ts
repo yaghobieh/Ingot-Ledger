@@ -145,6 +145,22 @@ describe('exports', () => {
     await runExportReport({ repo: 'acme/shop', includeSbom: false }, deps(records, dialogs(undefined, plain), work));
     expect(readdirSync(plain)).toEqual(['acme-shop-report-2026-12-05.json']);
   });
+  it('reviews without an agent marker are not AI changes, and the signed report says how many were left out', async () => {
+    const work = tmp(); const out = tmp();
+    const raw = chain('acme/shop', 3);
+    // change 2 was reviewed with no Ingot agent marker (aiMade false); the chain is re-hashed so it stays intact
+    const records: ChainRecord[] = []; let prev = CHAIN_GENESIS;
+    for (const r of raw) { const { hash: _h, ...rest } = r; const base = { ...rest, prevHash: prev, ...(r.seq === 2 ? { aiMade: false } : {}) }; const hash = recordHash(base); records.push({ ...base, hash }); prev = hash; }
+    await runExportReport({ repo: 'acme/shop', includeSbom: false, pdf: true }, deps(records, dialogs(undefined, out), work));
+    const report = JSON.parse(readFileSync(join(out, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport;
+    expect(verifyReport(report, { records })).toEqual({ ok: true, problems: [] });
+    expect(report.body.counts).toMatchObject({ changes: 2, unmarkedReviews: 1 });
+    expect(readFileSync(join(out, 'acme-shop-report-2026-12-05.pdf')).toString('latin1')).toContain('Reviewed, not counted as AI-made: 1');
+    // no such field when every change has a marker: older reports read the same
+    const plain = tmp();
+    await runExportReport({ repo: 'acme/shop', includeSbom: false }, deps(raw, dialogs(undefined, plain), work));
+    expect('unmarkedReviews' in (JSON.parse(readFileSync(join(plain, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport).body.counts).toBe(false);
+  });
   it('a broken chain writes neither the report nor the PDF', async () => {
     const work = tmp(); const out = tmp(); const records = chain('acme/shop', 3);
     records[1] = { ...records[1]!, approver: 'someone-else' };

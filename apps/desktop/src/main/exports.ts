@@ -134,7 +134,7 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
         period: view.report.period,
         createdAt: new Date(deps.now()).toISOString(),
         // Records carry no code, so the license check did not run: say null, not 0.
-        counts: { changes: view.changes.length, reviewed: view.changes.filter((c) => c.reviewed).length, openLicenseFlags: null, components: new Set(comps.map((c) => `${c.name}@${c.version}`)).size, unlicensed: unlicensed(comps) },
+        counts: { changes: view.changes.length, reviewed: view.changes.filter((c) => c.reviewed).length, openLicenseFlags: null, components: new Set(comps.map((c) => `${c.name}@${c.version}`)).size, unlicensed: unlicensed(comps), ...(view.unmarkedReviews ? { unmarkedReviews: view.unmarkedReviews } : {}) },
         files: sboms.map((f) => fileDigest(f.name, f.text)),
       },
       records,
