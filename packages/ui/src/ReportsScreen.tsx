@@ -13,7 +13,7 @@ const OPTIONS: { key: IncludeKey; title: string; sub: string }[] = [
   { key: 'integrity', title: 'Proof of integrity', sub: 'Anyone can check nothing changed' },
 ];
 
-export type ExportKind = 'sbom' | 'report';
+export type ExportKind = 'sbom' | 'report' | 'pdf';
 
 export interface ExportStatus {
   busy: boolean;
@@ -88,7 +88,7 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
             ))}
           </Group>
           <div className="lg-actions">
-            <button type="button" className="lg-button" disabled title="PDF needs the report engine">
+            <button type="button" className="lg-button" disabled={!canExport} onClick={() => onExport?.('pdf')} title={canExport ? 'The PDF and the signed JSON it repeats' : undefined}>
               Download PDF
             </button>
             <button type="button" className="lg-button lg-button--quiet" disabled={!canExport} onClick={() => onExport?.('report')}>

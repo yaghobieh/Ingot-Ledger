@@ -68,7 +68,7 @@ describe('ReportsScreen', () => {
     expect(h).not.toContain('integrity b7e1');
     expect(h).toContain('AI changes');
   });
-  it('does not pretend to download: the buttons are off until the report engine exists', () => {
+  it('does not pretend to download: with no export handler every button is off', () => {
     expect(html().match(/<button[^>]*disabled/g)).toHaveLength(3);
   });
 });
@@ -83,9 +83,9 @@ describe('Reports downloads', () => {
     expect(buttons(h)).toEqual([['Download PDF', true], ['Signed report', true], ['SBOM', true]]);
     expect(h).toContain('Downloads need real records');
   });
-  it('real records: the signed report and the SBOM are on, the PDF stays off, and the note says what the signature means', () => {
+  it('real records: the PDF, the signed report and the SBOM are on, and the note says what the signature means', () => {
     const h = html({ data: real, onExport: noop });
-    expect(buttons(h)).toEqual([['Download PDF', true], ['Signed report', false], ['SBOM', false]]);
+    expect(buttons(h)).toEqual([['Download PDF', false], ['Signed report', false], ['SBOM', false]]);
     expect(h).toContain('kept on this computer');
     expect(h).not.toContain('sample data');
   });

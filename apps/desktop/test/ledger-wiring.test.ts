@@ -129,6 +129,29 @@ describe('exports', () => {
     const { createHash } = await import('node:crypto');
     for (const f of report.body.files) expect(createHash('sha256').update(readFileSync(join(out, f.name))).digest('hex')).toBe(f.sha256);
   });
+  it('with pdf: a PDF is written next to the signed JSON and shows its body hash; without it, none', async () => {
+    const work = tmp(); const records = chain('acme/shop', 3);
+    const out = tmp();
+    await runExportReport({ repo: 'acme/shop', includeSbom: false, pdf: true }, deps(records, dialogs(undefined, out), work));
+    expect(readdirSync(out).sort()).toEqual(['acme-shop-report-2026-12-05.json', 'acme-shop-report-2026-12-05.pdf']);
+    const report = JSON.parse(readFileSync(join(out, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport;
+    const pdf = readFileSync(join(out, 'acme-shop-report-2026-12-05.pdf'));
+    expect(pdf.subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
+    const text = pdf.toString('latin1');
+    expect(text).toContain(report.bodyHash);
+    expect(text).toContain(report.keyId);
+    expect(text).toContain('chg-3');
+    const plain = tmp();
+    await runExportReport({ repo: 'acme/shop', includeSbom: false }, deps(records, dialogs(undefined, plain), work));
+    expect(readdirSync(plain)).toEqual(['acme-shop-report-2026-12-05.json']);
+  });
+  it('a broken chain writes neither the report nor the PDF', async () => {
+    const work = tmp(); const out = tmp(); const records = chain('acme/shop', 3);
+    records[1] = { ...records[1]!, approver: 'someone-else' };
+    const r = await runExportReport({ repo: 'acme/shop', includeSbom: false, pdf: true }, deps(records, dialogs(undefined, out), work));
+    expect(r).toMatchObject({ ok: false, reason: 'chain_broken' });
+    expect(readdirSync(out)).toEqual([]);
+  });
   it('the local key is made once, readable by this user only, and reused', async () => {
     const work = tmp(); const records = chain('acme/shop', 2);
     const d = deps(records, dialogs([lock(work)], tmp()), work);
