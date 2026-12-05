@@ -50,7 +50,13 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
         </p>
       ) : null}
       <Group title={data.sample ? 'Recent changes · sample data' : 'Recent changes'}>
-        {changes.length === 0 ? <div className="lg-empty">No AI changes in this range.</div> : null}
+        {changes.length === 0 ? (
+          <div className="lg-empty" role="status">
+            {!data.sample && (data.repos?.length ?? 0) === 0
+              ? 'Nothing is recorded yet. AI-made changes appear here once Ingot Review, Zaprex or the review tray in the IDE records them.'
+              : 'No AI changes in this range.'}
+          </div>
+        ) : null}
         {changes.map((c) => {
           const st = CHANGE_STATUS[c.status];
           return (

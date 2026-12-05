@@ -101,6 +101,7 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
             </button>
           </div>
           {data.sample ? <p className="lg-note">Downloads need real records. This is a preview with sample data.</p> : null}
+          {!data.sample && (data.repos?.length ?? 0) === 0 ? <p className="lg-note">There are no records to export yet. Downloads turn on once a repository has its first record.</p> : null}
           {!data.sample && plan && !(plan.signedReport && plan.pdf) ? (
             <p className="lg-note">
               {plan.label} includes the SBOM{plan.signedReport ? '' : ', not signed reports or the PDF'}. {needsPlan(plan, 'signedReport') ?? needsPlan(plan, 'pdf') ?? ''}

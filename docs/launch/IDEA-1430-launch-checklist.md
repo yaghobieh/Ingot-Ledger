@@ -35,7 +35,7 @@ The report signing key lives on our server only. Without it signing answers `503
 5. Both migrations are additive (new table `ledger_records`, an append-only trigger `ledger_records_no_change`, one new column). Nothing existing is dropped or rewritten.
 
 ### 3. Deploy the server - COORDINATOR, needs John's OK
-Deploy exactly as for any server release (see `docs/deploy-fly.md`; the `release_command` runs the migrations once, in order). Agents never deploy. After the deploy the Ledger is still invisible: every `/v1/ledger/*` route answers 404 while the `ledger` flag is off (it is off by default because the flag does not exist yet).
+Deploy exactly as for any server release (see `docs/deploy-fly.md`; the `release_command` runs the migrations once, in order). Agents never deploy. After the deploy the Ledger is still invisible: every `/v1/ledger/*` route answers 404 while the `ledger` flag is off (a flag that does not exist is off).
 
 Check after the deploy, flag still off:
 - `curl -s -o /dev/null -w '%{http_code}' https://<server>/v1/ledger/signing-key` answers 404 or the key, never 500.
