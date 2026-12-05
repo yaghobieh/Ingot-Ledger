@@ -10,6 +10,7 @@ export const PRELOAD_CHANNELS = {
   dataLoad: 'ledger:load',
   exportSbom: 'ledger:export-sbom',
   exportReport: 'ledger:export-report',
+  showExported: 'ledger:show-exported',
 } as const;
 export const PRELOAD_EVENTS = { authChanged: 'auth:changed' } as const;
 const IPC = PRELOAD_CHANNELS;
@@ -30,6 +31,7 @@ const bridge: LedgerBridge = {
     load: () => ipcRenderer.invoke(IPC.dataLoad),
     exportSbom: (repo) => ipcRenderer.invoke(IPC.exportSbom, repo),
     exportReport: (request) => ipcRenderer.invoke(IPC.exportReport, request),
+    showExported: () => ipcRenderer.invoke(IPC.showExported),
   },
   platform: process.platform,
   version: process.env.npm_package_version ?? '1.0.0',

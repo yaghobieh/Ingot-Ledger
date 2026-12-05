@@ -96,6 +96,7 @@ app.whenReady().then(() => {
     },
     // Reports are signed by the Ingot account service; a customer's own key file is an enterprise option, off unless LEDGER_OWN_SIGNING_KEY_FILE is set.
     signer: chooseSigner(process.env, ledgerApi),
+    reveal: (path) => shell.showItemInFolder(path),
   });
   registerIpc(ipcMain, { session: account, ledger, isTrusted });
   let win = createWindow();

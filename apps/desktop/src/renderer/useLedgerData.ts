@@ -16,6 +16,8 @@ export interface UseLedgerData {
   reload: () => void;
   exporting: ExportStatus;
   runExport: (kind: ExportKind, includeSbom: boolean) => void;
+  /** Show the file just exported in Finder / File Explorer. */
+  reveal: () => void;
 }
 
 const REASON: Record<Extract<ExportResult, { ok: false }>['reason'], string> = {
@@ -32,7 +34,7 @@ export const reportRequest = (kind: ExportKind, repo: string, includeSbom: boole
 
 /** What a finished export says. Cancelling says nothing. */
 export const exportMessage = (r: ExportResult): ExportStatus => {
-  if (r.ok) return { busy: false, message: r.files.length === 1 ? `Saved ${r.files[0]}` : `Saved ${r.files.length} files: ${r.files.join(', ')}` };
+  if (r.ok) return { busy: false, canReveal: r.files.length > 0, message: r.files.length === 1 ? `Saved ${r.files[0]}` : `Saved ${r.files.length} files: ${r.files.join(', ')}` };
   if (r.reason === 'cancelled') return { busy: false };
   return { busy: false, error: true, message: r.message ?? REASON[r.reason] };
 };
@@ -75,5 +77,7 @@ export function useLedgerData(bridge: LedgerBridge, signedInAs: string | undefin
     [bridge, current],
   );
 
-  return { data: result.data, source: result.source, repo: current, setRepo, loading, reason: result.source === 'sample' ? result.reason : undefined, reload, exporting, runExport };
+  const reveal = useCallback(() => void bridge.data.showExported().catch(() => undefined), [bridge]);
+
+  return { data: result.data, source: result.source, repo: current, setRepo, loading, reason: result.source === 'sample' ? result.reason : undefined, reload, exporting, runExport, reveal };
 }

@@ -3,8 +3,9 @@ import { exportMessage, reportRequest } from '../src/renderer/useLedgerData';
 
 describe('what an export says', () => {
   it('names the files saved', () => {
-    expect(exportMessage({ ok: true, files: ['/a/x.json'] })).toEqual({ busy: false, message: 'Saved /a/x.json' });
+    expect(exportMessage({ ok: true, files: ['/a/x.json'] })).toEqual({ busy: false, canReveal: true, message: 'Saved /a/x.json' });
     expect(exportMessage({ ok: true, files: ['/a/1', '/a/2'] }).message).toBe('Saved 2 files: /a/1, /a/2');
+    expect(exportMessage({ ok: false, reason: 'error' }).canReveal).toBeUndefined();
   });
   it('says nothing when the person cancels', () => {
     expect(exportMessage({ ok: false, reason: 'cancelled' })).toEqual({ busy: false });

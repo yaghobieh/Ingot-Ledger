@@ -126,6 +126,9 @@ export const ROWS: readonly Row[] = [
   ['AI-made changes show up here once they are recorded.', 'Los cambios hechos con IA aparecen aquí cuando se registran.', 'שינויים שנעשו בבינה מלאכותית יופיעו כאן אחרי שיירשמו.'],
   ['Change not found', 'Cambio no encontrado', 'השינוי לא נמצא'],
   ['This change is not in your record. It may be outside the repositories you can see.', 'Este cambio no está en tu registro. Puede estar fuera de los repositorios que puedes ver.', 'השינוי הזה אינו ברשומה שלך. ייתכן שהוא מחוץ למאגרים שאתם יכולים לראות.'],
+  ['Show in Finder', 'Mostrar en el Finder', 'הצגה ב-Finder'],
+  ['Show in File Explorer', 'Mostrar en el Explorador de archivos', 'הצגה בסייר הקבצים'],
+  ['Show in folder', 'Mostrar en la carpeta', 'הצגה בתיקייה'],
   // Banner above the page
   ['Reading your records…', 'Leyendo tus registros…', 'קורא את הרשומות שלך…'],
   ['Ledger is not turned on for your account yet. You are seeing sample data.', 'Ledger aún no está activado para tu cuenta. Estás viendo datos de ejemplo.', 'Ledger עדיין לא מופעל בחשבון שלך. אתם רואים נתוני דוגמה.'],

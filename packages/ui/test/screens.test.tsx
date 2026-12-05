@@ -223,3 +223,15 @@ describe('high contrast', () => {
     expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*aria-pressed='true'\][\s\S]*Highlight/);
   });
 });
+
+describe('Show in Finder after an export', () => {
+  const html = (platform: string, canReveal = true) => renderToStaticMarkup(<ReportsScreen data={{ ...SAMPLE, sample: false, repos: ['acme/shop'] }} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} onExport={noop} onReveal={noop} platform={platform} exporting={{ busy: false, message: 'Saved /tmp/a.json', canReveal }} />);
+  it('words the button for the system', () => {
+    expect(html('darwin')).toContain('Show in Finder');
+    expect(html('win32')).toContain('Show in File Explorer');
+    expect(html('linux')).toContain('Show in folder');
+  });
+  it('is not there when nothing was written', () => {
+    expect(html('darwin', false)).not.toContain('Show in Finder');
+  });
+});
