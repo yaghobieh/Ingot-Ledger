@@ -161,3 +161,5 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lg-row__val--mono, .lg-chip, .lg-paper__hash { direction: ltr; unicode-bidi: isolate; }
 .lg-lang select { width: 100%; max-width: 100%; }
 .lg-theme + .lg-theme { margin-top: 0; }
+.lg-banner { margin: 0 0 18px; padding: 10px 14px; border-radius: 10px; background: var(--segment); color: var(--text); font-size: 13px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lg-banner__retry { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; cursor: pointer; text-decoration: underline; }

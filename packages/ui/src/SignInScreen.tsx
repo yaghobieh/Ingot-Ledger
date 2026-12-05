@@ -18,10 +18,10 @@ export function SignInScreen({ busy = false, error, onSignIn }: SignInScreenProp
         <Logo size={64} />
         <h1 className="lg-signin__title">Ingot Ledger</h1>
         <p className="lg-signin__lead">{t('Sign in with your Ingot account to see the record of every AI-made change.')}</p>
-        <button type="button" className="lg-button" disabled={busy} onClick={onSignIn}>
+        <button type="button" className="lg-button" disabled={busy} aria-busy={busy ? 'true' : undefined} onClick={onSignIn}>
           {busy ? t('Waiting for your browser…') : t('Sign in with Ingot')}
         </button>
-        {busy ? <p className="lg-signin__hint">{t('Finish the sign-in in your browser, then come back here.')}</p> : null}
+        {busy ? <p className="lg-signin__hint" role="status">{t('Finish the sign-in in your browser, then come back here.')}</p> : null}
         {error ? <p className="lg-signin__error" role="alert">{tServerMessage(t, error)}</p> : null}
       </div>
     </main>

@@ -1,6 +1,6 @@
 export { Logo } from './Logo';
 export { SignInScreen, type SignInScreenProps } from './SignInScreen';
-export { Shell, NAV, type NavKey, type ShellProps } from './Shell';
+export { Shell, NAV, type LoadNotice, type NavKey, type ShellProps } from './Shell';
 export { OverviewScreen, type OverviewScreenProps } from './OverviewScreen';
 export { ChangeScreen } from './ChangeScreen';
 export { LicensesScreen, type LicensesScreenProps } from './LicensesScreen';
