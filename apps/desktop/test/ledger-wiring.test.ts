@@ -33,7 +33,7 @@ function chain(repo: string, n: number): ChainRecord[] {
 }
 
 /** A local server with the routes and answers of ingot-server's ledger (IDEA-1418). */
-function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean; plan?: Record<string, unknown>; checks?: Record<string, unknown[]> }): Promise<{ server: Server; url: string; calls: string[] }> {
+function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean; plan?: Record<string, unknown>; checks?: Record<string, unknown[]>; decide?: (body: Record<string, unknown>) => { status: number; body: unknown } }): Promise<{ server: Server; url: string; calls: string[] }> {
   const calls: string[] = [];
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -64,6 +64,12 @@ function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; 
       const rows = all.filter((r) => r.seq > after);
       const records = rows.slice(0, limit);
       return send(200, { records, chain: { ok: true, checked: records.length }, nextAfter: rows.length > limit ? records.at(-1)!.seq : null });
+    }
+    if (url.pathname === '/v1/ledger/license-checks/state' && req.method === 'POST' && opts.decide) {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => { const r = opts.decide!(JSON.parse(raw) as Record<string, unknown>); send(r.status, r.body); });
+      return;
     }
     if (url.pathname === '/v1/ledger/license-checks' && opts.checks) return send(200, { checks: opts.checks[url.searchParams.get('repo') ?? ''] ?? [] });
     return send(404, { error: 'not_found' });
@@ -150,6 +156,38 @@ describe('reading the records', () => {
     const r = await api(s.url).load({ org: 'a', now: NOW });
     expect(r.source).toBe('server');
     expect(r.data.licenseCoverage).toEqual({ checked: 0, total: 2 });
+  });
+  it('decisions on findings: sent as the server wants them, and every refusal is told apart (IDEA-1492)', async () => {
+    const seen: Record<string, unknown>[] = [];
+    let answer: { status: number; body: unknown } = { status: 200, body: { ok: true, changed: true } };
+    s = await fakeServer({ flag: true, data: { 'acme/shop': chain('acme/shop', 1) }, decide: (b) => { seen.push(b); return answer; } });
+    const d = { repo: 'acme/shop', changeId: 'pr-acme/shop#7', path: 'a.ts', state: 'accepted' as const, note: 'LEGAL-42' };
+    expect(await api(s.url).setFindingState(d)).toEqual({ ok: true, changed: true });
+    expect(seen[0]).toEqual(d);
+    // no note: the field is left out, not sent empty
+    await api(s.url).setFindingState({ ...d, state: 'open', note: '' });
+    expect(seen[1]).toEqual({ repo: 'acme/shop', changeId: 'pr-acme/shop#7', path: 'a.ts', state: 'open' });
+    answer = { status: 200, body: { ok: true, changed: false } };
+    expect(await api(s.url).setFindingState(d)).toEqual({ ok: true, changed: false });
+    for (const [status, error, reason] of [[403, 'plan_required', 'plan'], [403, 'forbidden', 'forbidden'], [400, 'note_required', 'note_required'], [404, 'no_finding', 'not_found'], [404, 'not_found', 'error'], [500, 'x', 'error']] as const) {
+      answer = { status, body: { error } };
+      expect(await api(s.url).setFindingState(d), `${status} ${error}`).toEqual({ ok: false, reason });
+    }
+    expect(await api(s.url, null).setFindingState(d)).toEqual({ ok: false, reason: 'signed_out' });
+    expect(await api('http://127.0.0.1:1').setFindingState(d)).toEqual({ ok: false, reason: 'error' });
+  });
+  it('the handler refuses to decide on the sample, and passes real decisions on', async () => {
+    s = await fakeServer({ flag: true, data: { 'acme/shop': chain('acme/shop', 1) }, decide: () => ({ status: 200, body: { ok: true, changed: true } }) });
+    const handlers = createLedgerHandlers({ api: api(s.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => undefined, pickFolder: async () => undefined }, signer: serverSigner({ sign: async () => { throw new Error('no'); } } as never), now: () => NOW });
+    const d = { repo: 'acme/shop', changeId: 'pr-acme/shop#7', path: 'a.ts', state: 'rewritten' as const, note: '' };
+    expect(await handlers.setFindingState(d)).toEqual({ ok: false, reason: 'sample' });
+    await handlers.load();
+    expect(await handlers.setFindingState(d)).toEqual({ ok: true, changed: true });
+  });
+  it('license checks with decisions: who, when and why reach the finding, with the server change id', async () => {
+    s = await fakeServer({ flag: true, data: { 'acme/shop': chain('acme/shop', 1) }, checks: { 'acme/shop': [{ changeId: 'chg-1', checkedAt: '2026-12-05T10:00:00Z', findings: [{ path: 'a.ts', license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state: 'accepted', decidedBy: 'lee@acme.com', decidedAt: '2026-12-05T11:00:00Z', note: 'LEGAL-42' }] }] } });
+    const r = await api(s.url).load({ org: 'a', now: NOW });
+    expect(r.data.findings[0]).toMatchObject({ checkId: 'chg-1', state: 'accepted', decidedBy: 'lee@acme.com', decidedAt: '2026-12-05T11:00:00Z', note: 'LEGAL-42' });
   });
   it('flag on but no records yet is an empty, real state', async () => {
     s = await fakeServer({ flag: true, data: {} });

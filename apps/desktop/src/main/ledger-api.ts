@@ -1,6 +1,6 @@
 import { SAMPLE, buildLedgerData, type LedgerEntitlementsInfo, type RepoRecords, type ServerLicenseCheck } from '@ingot-ledger/core';
 import { verifyChain, type ChainRecord, type ReportBody } from '@ingot-ledger/core/report';
-import type { LoadResult } from '../shared/ipc';
+import type { FindingDecision, FindingResult, LoadResult } from '../shared/ipc';
 
 /** Page size asked of the server (its maximum). */
 const PAGE = 1000;
@@ -113,6 +113,29 @@ export class LedgerApi {
     } catch (e) {
       if (e instanceof SignedOutError) throw e;
       return undefined;
+    }
+  }
+
+  /** Sets the state of one license finding (IDEA-1491). The server decides: plan, the team role, and that accepting has a note. */
+  async setFindingState(d: FindingDecision): Promise<FindingResult> {
+    const token = await this.http.token();
+    if (!token) return { ok: false, reason: 'signed_out' };
+    try {
+      const res = await this.http.fetch(`${this.http.baseUrl}/v1/ledger/license-checks/state`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ repo: d.repo, changeId: d.changeId, path: d.path, state: d.state, ...(d.note ? { note: d.note } : {}) }),
+        signal: AbortSignal.timeout(this.http.timeoutMs ?? 15_000),
+      });
+      if (res.ok) return { ok: true, changed: ((await res.json().catch(() => ({}))) as { changed?: unknown }).changed !== false };
+      if (res.status === 401) return { ok: false, reason: 'signed_out' };
+      const code = ((await res.json().catch(() => ({}))) as { error?: unknown }).error;
+      if (res.status === 403) return { ok: false, reason: code === 'plan_required' ? 'plan' : 'forbidden' };
+      if (res.status === 404 && code === 'no_finding') return { ok: false, reason: 'not_found' };
+      if (res.status === 400 && code === 'note_required') return { ok: false, reason: 'note_required' };
+      return { ok: false, reason: 'error' };
+    } catch {
+      return { ok: false, reason: 'error' };
     }
   }
 

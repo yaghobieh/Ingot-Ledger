@@ -56,6 +56,12 @@ export interface LicenseFinding {
   /** Why it was flagged, for findings of the account ("declared in the file header"). When set, the screens show it instead of a match percentage. */
   source?: string;
   state: FindingState;
+  /** The change id as the server knows it (real data), what a decision on the finding is sent with. */
+  checkId?: string;
+  /** Who last set the state, when (ISO) and why. Absent while the finding is as reported. */
+  decidedBy?: string;
+  decidedAt?: string;
+  note?: string;
 }
 
 export interface ReportScope {

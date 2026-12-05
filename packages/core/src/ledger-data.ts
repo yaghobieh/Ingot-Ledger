@@ -32,7 +32,7 @@ export interface ServerRecord {
 export interface ServerLicenseCheck {
   changeId: string;
   checkedAt?: string;
-  findings: readonly { path: string; license: string; match: number; source: string; state: string }[];
+  findings: readonly { path: string; license: string; match: number; source: string; state: string; decidedBy?: string; decidedAt?: string; note?: string }[];
 }
 
 const STATES: readonly string[] = ['open', 'accepted', 'rewritten'];
@@ -144,7 +144,7 @@ export function buildLedgerData(input: BuildInput): LedgerData {
         changes.push(change);
         if (check) checked += 1;
         (check?.findings ?? []).forEach((f, i) => {
-          findings.push({ id: `${change.id}-lic-${i}`, title: change.title, repo, path: f.path, changeId: change.id, ...(change.pr !== undefined ? { pr: change.pr } : {}), license: f.license, match: f.match, source: f.source, state: STATES.includes(f.state) ? (f.state as FindingState) : 'open' });
+          findings.push({ id: `${change.id}-lic-${i}`, title: change.title, repo, path: f.path, changeId: change.id, ...(change.pr !== undefined ? { pr: change.pr } : {}), license: f.license, match: f.match, source: f.source, checkId: check!.changeId, state: STATES.includes(f.state) ? (f.state as FindingState) : 'open', ...(f.decidedBy ? { decidedBy: f.decidedBy } : {}), ...(f.decidedAt ? { decidedAt: f.decidedAt } : {}), ...(f.note ? { note: f.note } : {}) });
         });
       }
     }

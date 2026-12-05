@@ -1,11 +1,12 @@
 import { CHANGE_STATUS, FINDING_STATES, LICENSE_ACTION, licenseAction, type LedgerChange, type LicenseFinding } from '@ingot-ledger/core';
 import { FactRow, Group, Status } from './parts';
+import { DecisionLine, FindingActions, type FindingDecider } from './FindingActions';
 import { formatWhen, tChangeTitle, tServerMessage, tTimeline, useLocale, useT, type T } from './i18n';
 
 const sealed = (t: T, c: LedgerChange) => t(c.status === 'sealed' ? 'Sealed in the record' : CHANGE_STATUS[c.status].label);
 
 /** The record of one AI change: who made it, who approved it, and what happened in order. */
-export function ChangeScreen({ change: c, findings = [] }: { change: LedgerChange; /** The license findings of this change. */ findings?: readonly LicenseFinding[] }) {
+export function ChangeScreen({ change: c, findings = [], onDecide }: { change: LedgerChange; /** The license findings of this change. */ findings?: readonly LicenseFinding[]; /** Without it the findings can be read but not decided (the sample, a plan without the check). */ onDecide?: FindingDecider }) {
   const t = useT();
   const locale = useLocale();
   const st = CHANGE_STATUS[c.status];
@@ -51,6 +52,8 @@ export function ChangeScreen({ change: c, findings = [] }: { change: LedgerChang
                 <div className="lg-row__main">
                   <div className="lg-row__title">{f.path}</div>
                   <div className="lg-row__meta">{f.source ? tServerMessage(t, f.source) : t('{n}% match', { n: f.match })}</div>
+                  <DecisionLine finding={f} />
+                  {onDecide ? <FindingActions finding={f} onDecide={onDecide} /> : null}
                 </div>
                 <div className="lg-row__end">
                   <span className="lg-chip">{f.license}</span>

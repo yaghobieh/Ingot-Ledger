@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { SAMPLE, type LedgerData } from '@ingot-ledger/core';
-import type { ExportKind, ExportStatus } from '@ingot-ledger/ui';
-import type { ExportReportRequest, ExportResult, LedgerBridge, LoadResult } from '../shared/ipc';
+import { SAMPLE, type FindingState, type LedgerData, type LicenseFinding } from '@ingot-ledger/core';
+import type { ExportKind, ExportStatus, FindingDecider, FindingOutcome } from '@ingot-ledger/ui';
+import type { ExportReportRequest, ExportResult, FindingResult, LedgerBridge, LoadResult } from '../shared/ipc';
 
 export interface UseLedgerData {
   data: LedgerData;
@@ -18,6 +18,8 @@ export interface UseLedgerData {
   runExport: (kind: ExportKind, includeSbom: boolean) => void;
   /** Show the file just exported in Finder / File Explorer. */
   reveal: () => void;
+  /** Accept, mark rewritten or reopen a license finding; the list reloads when something changed. */
+  decide: FindingDecider;
 }
 
 const REASON: Record<Extract<ExportResult, { ok: false }>['reason'], string> = {
@@ -28,6 +30,29 @@ const REASON: Record<Extract<ExportResult, { ok: false }>['reason'], string> = {
   chain_broken: 'The record chain is broken, so no report was signed.',
   error: 'The files could not be written.',
 };
+
+/** What a refused decision says, in plain words (they are rows of the message table). */
+export const FINDING_REASON: Record<Extract<FindingResult, { ok: false }>['reason'], string> = {
+  plan: 'Your plan does not include changing findings.',
+  forbidden: "Only a team owner or admin can change this on the team's record.",
+  note_required: 'Say why it is accepted: a note is needed.',
+  not_found: 'This finding is no longer there. Reload to see the current list.',
+  signed_out: 'Sign in again to change this.',
+  sample: 'Sign in with an account that has Ledger turned on to change findings.',
+  error: 'The change was not saved. Try again.',
+};
+
+/** Sends one decision and says what came of it: the outcome for the screen, and whether the list must be read again. */
+export async function decideFinding(bridge: LedgerBridge, f: LicenseFinding, state: FindingState, note: string): Promise<{ outcome: FindingOutcome; reloaded: boolean }> {
+  if (!f.checkId) return { outcome: { ok: false, message: FINDING_REASON.error }, reloaded: false };
+  try {
+    const r = await bridge.data.setFindingState({ repo: f.repo, changeId: f.checkId, path: f.path, state, note });
+    if (!r.ok) return { outcome: { ok: false, message: FINDING_REASON[r.reason] }, reloaded: false };
+    return { outcome: { ok: true }, reloaded: r.changed };
+  } catch {
+    return { outcome: { ok: false, message: FINDING_REASON.error }, reloaded: false };
+  }
+}
 
 /** The request for the signed report; the PDF button asks for the PDF next to it. */
 export const reportRequest = (kind: ExportKind, repo: string, includeSbom: boolean): ExportReportRequest => ({ repo, includeSbom, ...(kind === 'pdf' ? { pdf: true } : {}) });
@@ -79,5 +104,14 @@ export function useLedgerData(bridge: LedgerBridge, signedInAs: string | undefin
 
   const reveal = useCallback(() => void bridge.data.showExported().catch(() => undefined), [bridge]);
 
-  return { data: result.data, source: result.source, repo: current, setRepo, loading, reason: result.source === 'sample' ? result.reason : undefined, reload, exporting, runExport, reveal };
+  const decide = useCallback<FindingDecider>(
+    async (f, state, note) => {
+      const r = await decideFinding(bridge, f, state, note);
+      if (r.reloaded) setAttempt((n) => n + 1);
+      return r.outcome;
+    },
+    [bridge],
+  );
+
+  return { data: result.data, source: result.source, repo: current, setRepo, loading, reason: result.source === 'sample' ? result.reason : undefined, reload, exporting, runExport, reveal, decide };
 }

@@ -9,6 +9,7 @@ export const IPC = {
   exportSbom: 'ledger:export-sbom',
   exportReport: 'ledger:export-report',
   showExported: 'ledger:show-exported',
+  setFindingState: 'ledger:set-finding-state',
 } as const;
 
 /** Pushed from the main process to the renderer (not request/response). */
@@ -36,6 +37,20 @@ export interface ExportReportRequest {
   pdf?: boolean;
 }
 
+/** A person's decision on one license finding. `changeId` is the server's id of the change (`LicenseFinding.checkId`). */
+export interface FindingDecision {
+  repo: string;
+  changeId: string;
+  path: string;
+  state: 'open' | 'accepted' | 'rewritten';
+  /** Why. Required for `accepted`. */
+  note: string;
+}
+
+export type FindingResult =
+  | { ok: true; changed: boolean }
+  | { ok: false; reason: 'plan' | 'forbidden' | 'note_required' | 'not_found' | 'signed_out' | 'sample' | 'error' };
+
 /** What the preload exposes as `window.ledger`. */
 export interface LedgerBridge {
   auth: {
@@ -51,6 +66,8 @@ export interface LedgerBridge {
     exportReport(request: ExportReportRequest): Promise<ExportResult>;
     /** Shows the file just exported in Finder / File Explorer. Takes no path: the main process remembers what it wrote, so the renderer cannot ask for any other file. False when nothing was exported. */
     showExported(): Promise<boolean>;
+    /** Accept, mark rewritten or reopen one license finding. The server checks the plan and, on a team's record, the role. */
+    setFindingState(decision: FindingDecision): Promise<FindingResult>;
   };
   platform: string;
   version: string;
