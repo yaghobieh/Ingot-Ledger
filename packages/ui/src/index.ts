@@ -5,4 +5,6 @@ export { OverviewScreen, type OverviewScreenProps } from './OverviewScreen';
 export { ChangeScreen } from './ChangeScreen';
 export { LicensesScreen, type LicensesScreenProps } from './LicensesScreen';
 export { ReportsScreen, DEFAULT_INCLUDE, type ExportKind, type ExportStatus, type Include, type IncludeKey, type ReportsScreenProps } from './ReportsScreen';
+export { LOCALES, LOCALE_NAMES, LOCALE_STORAGE_KEY, LocaleProvider, dirOf, detectLocale, hasMessage, makeT, parseLocalePref, resolveLocale, tServerMessage, useLocale, useT, type Locale, type LocalePref, type T } from './i18n';
+export { ROWS as MESSAGE_ROWS } from './i18n.messages';
 export { THEME_OPTIONS, THEME_STORAGE_KEY, parseTheme, resolveTheme, type Theme, type ThemePref } from './theme';

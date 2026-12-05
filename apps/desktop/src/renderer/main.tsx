@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SignInScreen } from '@ingot-ledger/ui';
+import { LocaleProvider, SignInScreen } from '@ingot-ledger/ui';
 import '@ingot-ledger/ui/styles.css';
 import { Screens } from './Screens';
 import { parseRoute } from './route';
 import { useAuth } from './useAuth';
 import { useLedgerData } from './useLedgerData';
+import { useLocalePref } from './useLocalePref';
 import { useTheme } from './useTheme';
 
 const useRoute = () => {
@@ -23,10 +24,18 @@ function App() {
   const auth = useAuth(window.ledger);
   const route = useRoute();
   const { theme, setTheme } = useTheme();
+  const lang = useLocalePref();
   const ledger = useLedgerData(window.ledger, auth.state?.signedIn ? (auth.state.account ?? 'signed-in') : undefined);
   if (!auth.state) return null;
-  if (!auth.state.signedIn) return <SignInScreen busy={auth.busy} error={auth.error} onSignIn={auth.signIn} />;
-  return <Screens route={route} account={auth.state.account} onSignOut={auth.signOut} theme={theme} onTheme={setTheme} data={ledger.data} repo={ledger.repo} onRepo={ledger.setRepo} onExport={ledger.runExport} exporting={ledger.exporting} />;
+  return (
+    <LocaleProvider locale={lang.locale}>
+      {auth.state.signedIn ? (
+        <Screens route={route} account={auth.state.account} onSignOut={auth.signOut} theme={theme} onTheme={setTheme} localePref={lang.pref} onLocale={lang.setPref} data={ledger.data} repo={ledger.repo} onRepo={ledger.setRepo} onExport={ledger.runExport} exporting={ledger.exporting} />
+      ) : (
+        <SignInScreen busy={auth.busy} error={auth.error} onSignIn={auth.signIn} />
+      )}
+    </LocaleProvider>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

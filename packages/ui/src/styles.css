@@ -42,7 +42,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 
 /* App shell: sidebar and page */
 .lg-app { min-height: 100%; display: flex; flex-wrap: wrap; }
-.lg-side { flex: 1 1 200px; max-width: 220px; padding: 20px 12px; background: var(--sidebar); border-right: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 2px; }
+.lg-side { flex: 1 1 200px; max-width: 220px; padding: 20px 12px; background: var(--sidebar); border-inline-end: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 2px; }
 .lg-side__brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 22px; }
 .lg-side__name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 .lg-side__org { font-size: 11px; color: var(--muted); padding: 0 10px 6px; letter-spacing: 0.02em; }
@@ -50,7 +50,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .lg-nav[aria-current='page'] { background: var(--selected); font-weight: 500; }
 .lg-side__foot { margin-top: auto; padding: 10px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .lg-side__account { padding: 0 10px 4px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
-.lg-side__out { margin: 0 10px 8px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; cursor: pointer; text-align: left; }
+.lg-side__out { margin: 0 10px 8px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; cursor: pointer; text-align: start; }
 .lg-page { flex: 999 1 560px; min-width: 0; padding: 48px 56px; display: flex; flex-direction: column; gap: 36px; max-width: 1080px; }
 .lg-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
 .lg-head h1 { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.025em; }
@@ -77,7 +77,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 /* Stats and grouped lists */
 .lg-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--hairline); border-radius: 14px; }
 .lg-stat { padding: 22px 24px; }
-.lg-stat + .lg-stat { border-left: 1px solid var(--hairline); }
+.lg-stat + .lg-stat { border-inline-start: 1px solid var(--hairline); }
 .lg-stat__label { font-size: 13px; color: var(--muted); }
 .lg-stat__value { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; }
 .lg-section h2 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0.01em; }
@@ -88,7 +88,7 @@ a.lg-row:hover { background: var(--sidebar); }
 .lg-row__main { min-width: 0; }
 .lg-row__title { font-size: 15px; }
 .lg-row__meta { font-size: 12px; color: var(--muted); margin-top: 3px; font-family: var(--mono); }
-.lg-row__end { display: flex; align-items: center; gap: 14px; text-align: right; }
+.lg-row__end { display: flex; align-items: center; gap: 14px; text-align: end; }
 .lg-row__chev { color: var(--chevron); font-size: 18px; }
 .lg-row__key { font-size: 14px; color: var(--muted); }
 .lg-row__val { font-size: 14px; }
@@ -155,3 +155,9 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lg-theme + .lg-side__foot { margin-top: 0; }
 .lg-theme .lg-seg { width: 100%; }
 .lg-theme .lg-seg button { flex: 1; padding: 0 6px; font-size: 12px; }
+
+/* Right to left (Hebrew): the arrows turn around, and values that are always left to right (hashes, paths, repository names, numbers) stay readable. */
+[dir='rtl'] .lg-row__chev, [dir='rtl'] .lg-back__arrow { display: inline-block; transform: scaleX(-1); }
+.lg-row__val--mono, .lg-chip, .lg-paper__hash { direction: ltr; unicode-bidi: isolate; }
+.lg-lang select { width: 100%; max-width: 100%; }
+.lg-theme + .lg-theme { margin-top: 0; }

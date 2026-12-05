@@ -1,6 +1,7 @@
 import { includes, inRange, needsPlan, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { Logo } from './Logo';
 import { FactRow, Group } from './parts';
+import { tNote, tServerMessage, useT } from './i18n';
 
 export type IncludeKey = 'records' | 'licenses' | 'sbom' | 'integrity';
 export type Include = Record<IncludeKey, boolean>;
@@ -37,6 +38,7 @@ export interface ReportsScreenProps {
 
 /** A signed record for audits, customers and due diligence: what goes in, and a preview of the first page. */
 export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, onExport, exporting }: ReportsScreenProps) {
+  const t = useT();
   const r = data.report;
   const canExport = Boolean(onExport) && !data.sample && !exporting?.busy && (data.repos?.length ?? 0) > 0;
   const plan = data.entitlements;
@@ -52,17 +54,17 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
     <>
       <header className="lg-head">
         <div>
-          <h1>Reports</h1>
-          <p>A signed record for audits, customers and due diligence.</p>
+          <h1>{t('Reports')}</h1>
+          <p>{t('A signed record for audits, customers and due diligence.')}</p>
         </div>
       </header>
       <div className="lg-report">
         <div className="lg-report__form">
-          <Group title="Scope">
+          <Group title={t('Scope')}>
             {data.repos && data.repos.length > 1 && onRepo ? (
               <label className="lg-toggle">
-                <span className="lg-row__title">Repository</span>
-                <select aria-label="Repository" value={repo ?? data.repos[0]} onChange={(e) => onRepo(e.target.value)}>
+                <span className="lg-row__title">{t('Repository')}</span>
+                <select aria-label={t('Repository')} value={repo ?? data.repos[0]} onChange={(e) => onRepo(e.target.value)}>
                   {data.repos.map((name) => (
                     <option key={name} value={name}>
                       {name}
@@ -71,16 +73,16 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
                 </select>
               </label>
             ) : (
-              <FactRow label="Repository" value={r.repo} />
+              <FactRow label={t('Repository')} value={r.repo} />
             )}
-            <FactRow label="Release" value={r.release} />
+            <FactRow label={t('Release')} value={r.release} />
           </Group>
-          <Group title="Include">
+          <Group title={t('Include')}>
             {OPTIONS.map((o) => (
               <label key={o.key} className="lg-toggle">
                 <span>
-                  <span className="lg-row__title">{o.title}</span>
-                  <span className="lg-toggle__sub">{o.sub}</span>
+                  <span className="lg-row__title">{t(o.title)}</span>
+                  <span className="lg-toggle__sub">{t(o.sub)}</span>
                 </span>
                 <input type="checkbox" checked={include[o.key]} onChange={(e) => onInclude(o.key, e.target.checked)} />
                 <span className="lg-switch" aria-hidden="true">
@@ -90,38 +92,38 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
             ))}
           </Group>
           <div className="lg-actions">
-            <button type="button" className="lg-button" disabled={!can('pdf')} onClick={() => onExport?.('pdf')} title={needsPlan(plan, 'pdf') ?? (canExport ? 'The PDF and the signed JSON it repeats' : undefined)}>
-              Download PDF
+            <button type="button" className="lg-button" disabled={!can('pdf')} onClick={() => onExport?.('pdf')} title={tNote(t, needsPlan(plan, 'pdf')) || (canExport ? t('The PDF and the signed JSON it repeats') : undefined)}>
+              {t('Download PDF')}
             </button>
-            <button type="button" className="lg-button lg-button--quiet" disabled={!can('signedReport')} onClick={() => onExport?.('report')} title={needsPlan(plan, 'signedReport')}>
-              {exporting?.busy ? 'Working…' : 'Signed report'}
+            <button type="button" className="lg-button lg-button--quiet" disabled={!can('signedReport')} onClick={() => onExport?.('report')} title={tNote(t, needsPlan(plan, 'signedReport')) || undefined}>
+              {exporting?.busy ? t('Working…') : t('Signed report')}
             </button>
-            <button type="button" className="lg-button lg-button--quiet" disabled={!can('sbom')} onClick={() => onExport?.('sbom')} title={needsPlan(plan, 'sbom')}>
-              SBOM
+            <button type="button" className="lg-button lg-button--quiet" disabled={!can('sbom')} onClick={() => onExport?.('sbom')} title={tNote(t, needsPlan(plan, 'sbom')) || undefined}>
+              {t('SBOM')}
             </button>
           </div>
-          {data.sample ? <p className="lg-note">Downloads need real records. This is a preview with sample data.</p> : null}
-          {!data.sample && (data.repos?.length ?? 0) === 0 ? <p className="lg-note">There are no records to export yet. Downloads turn on once a repository has its first record.</p> : null}
+          {data.sample ? <p className="lg-note">{t('Downloads need real records. This is a preview with sample data.')}</p> : null}
+          {!data.sample && (data.repos?.length ?? 0) === 0 ? <p className="lg-note">{t('There are no records to export yet. Downloads turn on once a repository has its first record.')}</p> : null}
           {!data.sample && plan && !(plan.signedReport && plan.pdf) ? (
             <p className="lg-note">
-              {plan.label} includes the SBOM{plan.signedReport ? '' : ', not signed reports or the PDF'}. {needsPlan(plan, 'signedReport') ?? needsPlan(plan, 'pdf') ?? ''}
+              {t(plan.signedReport ? '{plan} includes the SBOM. {note}' : '{plan} includes the SBOM, not signed reports or the PDF. {note}', { plan: plan.label, note: tNote(t, needsPlan(plan, 'signedReport') ?? needsPlan(plan, 'pdf')) })}
             </p>
           ) : null}
           {!data.sample ? (
             <p className="lg-note">
               {r.signedBy === 'your own key'
-                ? 'The report is signed with your own key. It shows the file was not changed after it was signed.'
-                : 'The Ingot account service signs the report after checking that the record chain is intact. Its public key is published, so anyone can check the report offline.'}
+                ? t('The report is signed with your own key. It shows the file was not changed after it was signed.')
+                : t('The Ingot account service signs the report after checking that the record chain is intact. Its public key is published, so anyone can check the report offline.')}
             </p>
           ) : null}
           {exporting?.message ? (
             <p className="lg-note" role={exporting.error ? 'alert' : 'status'}>
-              {exporting.message}
+              {tServerMessage(t, exporting.message)}
             </p>
           ) : null}
         </div>
         <div className="lg-paper-wrap">
-          <div className="lg-paper" aria-label="Report preview">
+          <div className="lg-paper" dir="ltr" aria-label={t('Report preview')}>
             <div className="lg-paper__brand">
               <Logo />
               <span>Ingot Ledger report</span>
