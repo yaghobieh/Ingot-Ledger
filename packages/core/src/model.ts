@@ -77,6 +77,8 @@ export interface LedgerData {
   licenseChecked?: boolean;
   /** The hash chain of the repo checks out. */
   chainOk: boolean;
+  /** Reviewed changes left out of the AI changes because they carry no Ingot agent marker (real data only). */
+  unmarkedReviews?: number;
   changes: LedgerChange[];
   findings: LicenseFinding[];
   report: ReportScope;

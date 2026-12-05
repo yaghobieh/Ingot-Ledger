@@ -86,3 +86,20 @@ describe('per repository', () => {
     expect(viewFor(d, 'nope/none')).toBe(d);
   });
 });
+
+describe('changes without an agent marker', () => {
+  it('are not AI changes, are counted aside, and a mixed change still counts', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [
+      rec({ seq: 1, aiMade: false }),
+      rec({ seq: 2, changeId: 'chg-2', aiMade: true }),
+      rec({ seq: 3, changeId: 'chg-3', aiMade: false }),
+      rec({ seq: 4, changeId: 'chg-3', aiMade: true }),
+    ] }] });
+    expect(d.changes.map((c) => c.title).sort()).toEqual(['chg-2', 'chg-3']);
+    expect(d.unmarkedReviews).toBe(1);
+  });
+  it('no note when every change has a marker or the field is absent', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1 })] }] });
+    expect(d.unmarkedReviews).toBeUndefined();
+  });
+});

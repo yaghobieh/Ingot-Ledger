@@ -77,3 +77,16 @@ describe('signed report', () => {
     expect(() => chainSummary([])).toThrow();
   });
 });
+
+describe('aiMade in the hash', () => {
+  it('true or absent keeps the older hash; false changes it and is covered by it', () => {
+    const [r] = makeChain(1);
+    const { hash: _h, ...base } = r!;
+    expect(recordHash({ ...base, aiMade: true })).toBe(r!.hash);
+    const human = { ...base, aiMade: false };
+    const hash = recordHash(human);
+    expect(hash).not.toBe(r!.hash);
+    expect(verifyChain([{ ...human, hash }]).ok).toBe(true);
+    expect(verifyChain([{ ...human, aiMade: true, hash }]).ok).toBe(false);
+  });
+});

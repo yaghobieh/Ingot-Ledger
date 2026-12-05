@@ -39,6 +39,11 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
           </div>
         ))}
       </div>
+      {data.unmarkedReviews ? (
+        <p className="lg-note">
+          {data.unmarkedReviews} reviewed {data.unmarkedReviews === 1 ? 'change has' : 'changes have'} no Ingot agent marker and {data.unmarkedReviews === 1 ? 'is' : 'are'} not counted as AI-made. {data.unmarkedReviews === 1 ? 'It stays' : 'They stay'} in the signed record.
+        </p>
+      ) : null}
       <Group title={data.sample ? 'Recent changes · sample data' : 'Recent changes'}>
         {changes.length === 0 ? <div className="lg-empty">No AI changes in this range.</div> : null}
         {changes.map((c) => {
