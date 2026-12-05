@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CHANGE_STATUS, type LedgerChange, type Tone } from '@ingot-ledger/core';
 import { tChangeTitle, type T } from './i18n';
 
@@ -75,6 +75,31 @@ export function ChangeRow({ change: c, t }: { change: LedgerChange; t: T }) {
         <Chevron />
       </div>
     </a>
+  );
+}
+
+/** How many changes a list draws at first, and how many more each press of "Show more" adds: a record can hold tens of thousands. */
+export const PAGE_SIZE = 50;
+
+/** The rows of a list of changes, a page at a time. Give it a `key` that changes with the filter so it starts from the first page again. */
+export function PagedChanges({ changes, t }: { changes: readonly LedgerChange[]; t: T }) {
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const rows = changes.slice(0, shown);
+  const more = changes.length - rows.length;
+  return (
+    <>
+      {rows.map((c) => (
+        <ChangeRow key={c.id} change={c} t={t} />
+      ))}
+      {more > 0 ? (
+        <div className="lg-more">
+          <span role="status">{t('Showing {shown} of {total}', { shown: rows.length, total: changes.length })}</span>
+          <button type="button" className="lg-banner__retry" onClick={() => setShown(shown + PAGE_SIZE)}>
+            {t('Show more')}
+          </button>
+        </div>
+      ) : null}
+    </>
   );
 }
 

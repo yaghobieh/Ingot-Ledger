@@ -125,6 +125,8 @@ export const ROWS: readonly Row[] = [
   ['Every AI-made change in your record, newest first.', 'Cada cambio hecho con IA en tu registro, del más reciente al más antiguo.', 'כל שינוי שנעשה בבינה מלאכותית ברשומה שלך, מהחדש לישן.'],
   ['All changes', 'Todos los cambios', 'כל השינויים'],
   ['All changes · sample data', 'Todos los cambios · datos de ejemplo', 'כל השינויים · נתוני דוגמה'],
+  ['Showing {shown} of {total}', 'Mostrando {shown} de {total}', 'מוצגים {shown} מתוך {total}'],
+  ['Show more', 'Mostrar más', 'הצגת עוד'],
   // Empty and missing
   ['Skip to content', 'Saltar al contenido', 'דילוג לתוכן'],
   ['No changes yet', 'Todavía no hay cambios', 'עדיין אין שינויים'],

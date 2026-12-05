@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE } from '@ingot-ledger/core';
-import { ChangeMissing, ChangeScreen, ChangesScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen, SplashScreen } from '@ingot-ledger/ui';
+import { ChangeMissing, ChangeScreen, ChangesScreen, PAGE_SIZE, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen, SplashScreen } from '@ingot-ledger/ui';
 
 const noop = () => undefined;
 
@@ -258,5 +258,21 @@ describe('the Changes page lists every change', () => {
     const html = renderToStaticMarkup(<ChangesScreen data={none} />);
     expect(html).toContain('No changes yet');
     expect(html).toContain('record chain is broken in acme/api');
+  });
+});
+
+describe('a very large record', () => {
+  const many = (n: number) => ({ ...SAMPLE, sample: false, repos: ['a/b'], changes: Array.from({ length: n }, (_, i) => ({ ...SAMPLE.changes[0]!, id: `c${i}`, title: `Pull request #${i}`, ageDays: 1 })) });
+  it('draws one page of rows, says how many there are, and offers more', () => {
+    for (const html of [renderToStaticMarkup(<OverviewScreen data={many(5000)} range="30d" onRange={noop} />), renderToStaticMarkup(<ChangesScreen data={many(5000)} />)]) {
+      expect(html.match(/class="lg-row"/g)).toHaveLength(PAGE_SIZE);
+      expect(html).toContain(`Showing ${PAGE_SIZE} of 5000`);
+      expect(html).toContain('Show more');
+    }
+  });
+  it('a short list has no paging', () => {
+    const html = renderToStaticMarkup(<ChangesScreen data={many(PAGE_SIZE)} />);
+    expect(html.match(/class="lg-row"/g)).toHaveLength(PAGE_SIZE);
+    expect(html).not.toContain('Show more');
   });
 });

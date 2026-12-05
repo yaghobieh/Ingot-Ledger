@@ -1,5 +1,5 @@
 import type { LedgerData } from '@ingot-ledger/core';
-import { ChainWarning, ChangeRow, Group } from './parts';
+import { ChainWarning, Group, PagedChanges } from './parts';
 import { useT } from './i18n';
 
 /** Every change of the record, newest first, whatever its age (the overview shows a range). */
@@ -20,9 +20,7 @@ export function ChangesScreen({ data }: { data: LedgerData }) {
             {t('No changes yet')}. {t('AI-made changes show up here once they are recorded.')}
           </div>
         ) : null}
-        {data.changes.map((c) => (
-          <ChangeRow key={c.id} change={c} t={t} />
-        ))}
+        <PagedChanges changes={data.changes} t={t} />
       </Group>
     </>
   );

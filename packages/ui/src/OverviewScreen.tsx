@@ -1,5 +1,5 @@
 import { TIER_LABEL, RANGES, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
-import { ChainWarning, ChangeRow, Group, Segmented } from './parts';
+import { ChainWarning, Group, PagedChanges, Segmented } from './parts';
 import { useT } from './i18n';
 
 export interface OverviewScreenProps {
@@ -60,9 +60,7 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
               : t('No AI changes in this range.')}
           </div>
         ) : null}
-        {changes.map((c) => (
-          <ChangeRow key={c.id} change={c} t={t} />
-        ))}
+        <PagedChanges key={range} changes={changes} t={t} />
       </Group>
     </>
   );
