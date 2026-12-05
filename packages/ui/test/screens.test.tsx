@@ -302,3 +302,28 @@ describe('the Changes status filter', () => {
     for (const label of ['Sealed', 'License match', 'Awaiting review']) expect(html).toContain(`>${label}<`);
   });
 });
+
+describe('the Reports preview matches the report (IDEA-1483)', () => {
+  const real = { ...SAMPLE, sample: undefined, repos: ['acme/shop'], licenseChecked: false, report: { ...SAMPLE.report, repo: 'acme/shop' } };
+  const html = (data: typeof real, include = { ...DEFAULT_INCLUDE, records: false, licenses: false, integrity: false }) => renderToStaticMarkup(<ReportsScreen data={data} range="30d" include={include} onInclude={noop} />);
+  it('real data: records, license counts and proof of integrity are locked on, only the SBOM is a choice', () => {
+    const h = html(real);
+    const boxes = h.match(/<input type="checkbox"[^>]*>/g) ?? [];
+    expect(boxes.filter((b) => /disabled/.test(b) && /checked/.test(b))).toHaveLength(3);
+    expect(boxes.filter((b) => !/disabled/.test(b))).toHaveLength(1);
+    expect(h.match(/Always in a signed report/g)).toHaveLength(3);
+    expect(h).toContain('lg-paper__hash');
+    expect(h).not.toContain('signed by not signed yet');
+  });
+  it('the sample keeps working switches', () => {
+    const h = renderToStaticMarkup(<ReportsScreen data={SAMPLE} range="30d" include={{ ...DEFAULT_INCLUDE, integrity: false }} onInclude={noop} />);
+    expect((h.match(/<input type="checkbox"[^>]*>/g) ?? []).some((b) => /disabled/.test(b))).toBe(false);
+    expect(h).not.toContain('lg-paper__hash');
+  });
+  it('no repository yet: the preview says so, not "0 repositories"', () => {
+    const empty = { ...real, repos: [], report: { ...real.report, repo: '', period: 'No records yet', integrity: '—' } };
+    const h = html(empty);
+    expect(h).toContain('No repository yet');
+    expect(h).not.toContain('0 repositories');
+  });
+});

@@ -50,11 +50,14 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
   const plan = data.entitlements;
   const can = (feature: 'signedReport' | 'pdf' | 'sbom') => canExport && includes(plan, feature);
   const s = overviewStats(inRange(data.changes, range), data.findings);
+  // A signed report always holds the records, the license counts and the proof of integrity; only the SBOM is a choice. The switches are real only on the preview.
+  const locked = (key: IncludeKey): boolean => !data.sample && key !== 'sbom';
+  const on = (key: IncludeKey): boolean => include[key] || locked(key);
   const cells: [string, string, boolean, string?][] = [
-    ['AI changes', String(s.changes), include.records],
-    ['Reviewed', `${s.reviewedPct}%`, include.records],
-    ['License flags', flagsText(data, s.openFlags), include.licenses, flagsNote(t, data)],
-    ['Components', r.components === 0 && !data.sample ? '—' : String(r.components), include.sbom],
+    ['AI changes', String(s.changes), on('records')],
+    ['Reviewed', `${s.reviewedPct}%`, on('records')],
+    ['License flags', flagsText(data, s.openFlags), on('licenses'), flagsNote(t, data)],
+    ['Components', r.components === 0 && !data.sample ? '—' : String(r.components), on('sbom')],
   ];
   return (
     <>
@@ -79,7 +82,7 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
                 </select>
               </label>
             ) : (
-              <FactRow label={t('Repository')} value={r.repo} />
+              <FactRow label={t('Repository')} value={r.repo || t('None yet')} />
             )}
             <FactRow label={t('Release')} value={r.release} />
           </Group>
@@ -88,9 +91,9 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
               <label key={o.key} className="lg-toggle">
                 <span>
                   <span className="lg-row__title">{t(o.title)}</span>
-                  <span className="lg-toggle__sub">{t(o.sub)}</span>
+                  <span className="lg-toggle__sub">{locked(o.key) ? t('Always in a signed report') : t(o.sub)}</span>
                 </span>
-                <input type="checkbox" checked={include[o.key]} onChange={(e) => onInclude(o.key, e.target.checked)} />
+                <input type="checkbox" checked={on(o.key)} disabled={locked(o.key)} onChange={(e) => onInclude(o.key, e.target.checked)} />
                 <span className="lg-switch" aria-hidden="true">
                   <span />
                 </span>
@@ -144,10 +147,10 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
               <span>Ingot Ledger report</span>
             </div>
             <div className="lg-paper__title">
-              {r.repo} · release {r.release}
+              {r.repo || t('No repository yet')} · release {r.release}
             </div>
             <div className="lg-paper__sub">
-              Period {r.period} · signed by {r.signedBy}
+              Period {r.period} · {r.signedBy === 'not signed yet' ? r.signedBy : `signed by ${r.signedBy}`}
             </div>
             <div className="lg-paper__rule" />
             <div className="lg-paper__grid">
@@ -162,7 +165,7 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
                 ))}
             </div>
             <div className="lg-paper__rule" />
-            {include.integrity ? <div className="lg-paper__hash">integrity {r.integrity}</div> : null}
+            {on('integrity') ? <div className="lg-paper__hash">integrity {r.integrity}</div> : null}
           </div>
         </div>
       </div>
