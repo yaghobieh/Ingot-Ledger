@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SAMPLE, viewFor, type FindingState, type LedgerData, type RangeKey } from '@ingot-ledger/core';
+import { SAMPLE, needsPlan, viewFor, type FindingState, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type ExportKind, type ExportStatus, type Include, type NavKey, type ThemePref } from '@ingot-ledger/ui';
 import type { Route } from './route';
 
@@ -30,7 +30,7 @@ export function Screens({ route, account, onSignOut, theme, onTheme, data: all =
   return (
     <Shell active={active} org={data.org} chainOk={data.chainOk} account={account} onSignOut={onSignOut} theme={theme} onTheme={onTheme}>
       {route.page === 'change' && change ? <ChangeScreen change={change} /> : null}
-      {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} real={!data.sample} checked={data.licenseChecked !== false} /> : null}
+      {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} real={!data.sample} checked={data.licenseChecked !== false} notIncluded={needsPlan(data.entitlements, 'licenseCheck')} /> : null}
       {route.page === 'reports' ? <ReportsScreen data={data} range={range} include={include} onInclude={(k, on) => setInclude({ ...include, [k]: on })} repo={repo} onRepo={onRepo} onExport={onExport ? (kind) => onExport(kind, include.sbom) : undefined} exporting={exporting} /> : null}
       {active === 'overview' ? <OverviewScreen data={data} range={range} onRange={setRange} /> : null}
     </Shell>

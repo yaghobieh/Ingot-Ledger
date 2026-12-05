@@ -33,7 +33,7 @@ function chain(repo: string, n: number): ChainRecord[] {
 }
 
 /** A local server with the routes and answers of ingot-server's ledger (IDEA-1418). */
-function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean }): Promise<{ server: Server; url: string; calls: string[] }> {
+function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean; plan?: Record<string, unknown> }): Promise<{ server: Server; url: string; calls: string[] }> {
   const calls: string[] = [];
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -41,6 +41,8 @@ function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; 
     const send = (status: number, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (req.headers.authorization !== 'Bearer tok') return send(401, { error: 'unauthorized' });
     if (!opts.flag) return send(404, { error: 'not_found' });
+    if (opts.plan && url.pathname === '/v1/ledger/entitlements') return send(200, { entitlements: opts.plan });
+    if (opts.plan && opts.plan.record === false) return send(403, { error: 'plan_required', needs: 'lite' });
     if (url.pathname === '/v1/ledger/sign' && req.method === 'POST') {
       let raw = '';
       req.on('data', (c) => (raw += c));
@@ -275,6 +277,82 @@ describe('exports', () => {
     expect(await runExportSbom('acme/shop', deps([], dialogs([lock(work)], out), work, true))).toMatchObject({ ok: false, reason: 'sample' });
     expect(await runExportReport({ repo: 'acme/shop', includeSbom: false }, deps(chain('acme/shop', 1), dialogs(undefined, out), work, true))).toMatchObject({ ok: false, reason: 'sample' });
     expect(readdirSync(out)).toEqual([]);
+  });
+});
+
+const PLANS = {
+  bronze: { tier: 'preview', label: 'Bronze', record: false, sbom: false, licenseCheck: false, signedReport: false, pdf: false, teamChain: false, adminView: false, ownKey: false, auditExport: false },
+  silver: { tier: 'lite', label: 'Silver', record: true, sbom: true, licenseCheck: false, signedReport: false, pdf: false, teamChain: false, adminView: false, ownKey: false, auditExport: false },
+  gold: { tier: 'full', label: 'Gold', record: true, sbom: true, licenseCheck: true, signedReport: true, pdf: true, teamChain: false, adminView: false, ownKey: false, auditExport: false },
+  enterprise: { tier: 'enterprise', label: 'Enterprise', record: true, sbom: true, licenseCheck: true, signedReport: true, pdf: true, teamChain: true, adminView: true, ownKey: true, auditExport: true },
+};
+
+describe('plans (IDEA-1450)', () => {
+  const setup = async (plan: keyof typeof PLANS, signer?: (url: string) => ReturnType<typeof serverSigner>) => {
+    const records = chain('acme/shop', 2);
+    const s = await fakeServer({ flag: true, data: { 'acme/shop': records }, plan: PLANS[plan] });
+    const out = tmp(); const work = tmp();
+    const lock = join(work, 'package-lock.json');
+    writeFileSync(lock, readFileSync(new URL('../../../packages/core/test/fixtures/package-lock.json', import.meta.url)));
+    const h = createLedgerHandlers({ api: api(s.url), account: async () => 'dana@acme.com', dialogs: { pickLockfiles: async () => [lock], pickFolder: async () => out }, signer: signer ? signer(s.url) : serverSigner(api(s.url)), now: () => NOW });
+    return { s, h, out, records, close: () => new Promise<void>((r) => s.server.close(() => r())) };
+  };
+
+  it('Bronze: a preview with sample data, told why; nothing can be exported', async () => {
+    const t = await setup('bronze');
+    const loaded = await t.h.load();
+    expect(loaded).toMatchObject({ source: 'sample', reason: 'plan' });
+    expect(loaded.data.entitlements?.label).toBe('Bronze');
+    expect(loaded.data.sample).toBe(true);
+    expect(await t.h.exportSbom('acme/shop')).toMatchObject({ ok: false, reason: 'sample' });
+    expect(t.s.calls.some((c) => c.includes('/v1/ledger/records'))).toBe(false);
+    await t.close();
+  });
+  it('Silver (Lite): real records and the SBOM, no signed report and no PDF, said plainly; the server is not even asked', async () => {
+    const t = await setup('silver');
+    expect(await t.h.load()).toMatchObject({ source: 'server' });
+    expect(await t.h.exportSbom('acme/shop')).toMatchObject({ ok: true });
+    const report = await t.h.exportReport({ repo: 'acme/shop', includeSbom: false });
+    expect(report).toMatchObject({ ok: false, reason: 'plan', message: expect.stringContaining('Included from Gold.') });
+    expect(await t.h.exportReport({ repo: 'acme/shop', includeSbom: false, pdf: true })).toMatchObject({ ok: false, reason: 'plan' });
+    expect(t.s.calls).not.toContain('POST /v1/ledger/sign');
+    expect(readdirSync(t.out).every((f) => f.includes('sbom'))).toBe(true);
+    await t.close();
+  });
+  it('Gold: signed report and PDF; an own key is an Enterprise option and is refused', async () => {
+    const t = await setup('gold');
+    await t.h.load();
+    expect(await t.h.exportReport({ repo: 'acme/shop', includeSbom: false, pdf: true })).toMatchObject({ ok: true });
+    await t.close();
+    const own = generateSigningKey();
+    const keyFile = join(tmp(), 'own.pem');
+    writeFileSync(keyFile, own.privateKey);
+    const t2 = await setup('gold', () => ownKeySigner(keyFile));
+    await t2.h.load();
+    expect(await t2.h.exportReport({ repo: 'acme/shop', includeSbom: false })).toMatchObject({ ok: false, reason: 'plan', message: expect.stringContaining('Enterprise option') });
+    expect(readdirSync(t2.out)).toEqual([]);
+    await t2.close();
+  });
+  it('Enterprise: the own key signs', async () => {
+    const own = generateSigningKey();
+    const keyFile = join(tmp(), 'own.pem');
+    writeFileSync(keyFile, own.privateKey);
+    const t = await setup('enterprise', () => ownKeySigner(keyFile));
+    await t.h.load();
+    expect(await t.h.exportReport({ repo: 'acme/shop', includeSbom: false })).toMatchObject({ ok: true });
+    const written = readdirSync(t.out).find((f) => f.endsWith('.json'))!;
+    expect((JSON.parse(readFileSync(join(t.out, written), 'utf8')) as SignedReport).body.signedWith).toBe('own_key');
+    await t.close();
+  });
+  it('a server that does not know plans limits nothing', async () => {
+    const t = await setup('gold');
+    await t.close();
+    const records = chain('acme/shop', 1);
+    const old = await fakeServer({ flag: true, data: { 'acme/shop': records } });
+    const loaded = await api(old.url).load({ org: 'a', now: NOW });
+    expect(loaded).toMatchObject({ source: 'server' });
+    expect(loaded.data.entitlements).toBeUndefined();
+    await new Promise<void>((r) => old.server.close(() => r()));
   });
 });
 

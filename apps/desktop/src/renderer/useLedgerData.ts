@@ -16,6 +16,7 @@ export interface UseLedgerData {
 const REASON: Record<Extract<ExportResult, { ok: false }>['reason'], string> = {
   cancelled: '',
   sample: 'Downloads need real records. Sign in with an account that has Ledger turned on.',
+  plan: 'This is not in your plan.',
   no_records: 'This repository has no records yet.',
   chain_broken: 'The record chain is broken, so no report was signed.',
   error: 'The files could not be written.',

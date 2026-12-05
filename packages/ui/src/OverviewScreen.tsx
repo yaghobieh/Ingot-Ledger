@@ -1,4 +1,4 @@
-import { CHANGE_STATUS, RANGES, changeMeta, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
+import { TIER_LABEL, CHANGE_STATUS, RANGES, changeMeta, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { Chevron, Group, Segmented, Status } from './parts';
 
 export interface OverviewScreenProps {
@@ -39,6 +39,11 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
           </div>
         ))}
       </div>
+      {data.sample && data.entitlements && !data.entitlements.record ? (
+        <p className="lg-note">
+          Your plan ({data.entitlements.label}) shows a preview with sample data. Recording your AI changes is included from {TIER_LABEL.lite}.
+        </p>
+      ) : null}
       {data.unmarkedReviews ? (
         <p className="lg-note">
           {data.unmarkedReviews} reviewed {data.unmarkedReviews === 1 ? 'change has' : 'changes have'} no Ingot agent marker and {data.unmarkedReviews === 1 ? 'is' : 'are'} not counted as AI-made. {data.unmarkedReviews === 1 ? 'It stays' : 'They stay'} in the signed record.

@@ -1,4 +1,4 @@
-import { SAMPLE, buildLedgerData, type RepoRecords } from '@ingot-ledger/core';
+import { SAMPLE, buildLedgerData, type LedgerEntitlementsInfo, type RepoRecords } from '@ingot-ledger/core';
 import { verifyChain, type ChainRecord, type ReportBody } from '@ingot-ledger/core/report';
 import type { LoadResult } from '../shared/ipc';
 
@@ -21,6 +21,8 @@ export interface LedgerHttp {
 /** The `ledger` flag is off for this account (the server answers 404 on every ledger route). */
 export class FlagOffError extends Error {}
 export class SignedOutError extends Error {}
+/** The plan has no recording (Bronze): the server answers 403 plan_required. */
+export class PlanRequiredError extends Error {}
 /** The server refused to sign; `code` is its error code (signing_not_configured, chain_changed, chain_broken, ...). */
 export class SignRefusedError extends Error {
   constructor(readonly code: string, readonly status: number) {
@@ -47,6 +49,7 @@ export class LedgerApi {
     const res = await this.http.fetch(`${this.http.baseUrl}${path}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(this.http.timeoutMs ?? 15_000) });
     if (res.status === 401) throw new SignedOutError();
     if (res.status === 404) throw new FlagOffError();
+    if (res.status === 403 && ((await res.json().catch(() => ({}))) as { error?: unknown }).error === 'plan_required') throw new PlanRequiredError();
     if (!res.ok) throw new Error(`The server answered ${res.status}.`);
     return (await res.json()) as T;
   }
@@ -72,6 +75,13 @@ export class LedgerApi {
     return sig as ServerSignature;
   }
 
+  /** What the plan includes. Undefined from a server that does not know (older), so nothing is limited by guesswork. */
+  async entitlements(): Promise<LedgerEntitlementsInfo | undefined> {
+    const body = await this.get<{ entitlements?: Partial<LedgerEntitlementsInfo> }>('/v1/ledger/entitlements');
+    const e = body.entitlements;
+    return e && typeof e.tier === 'string' && typeof e.label === 'string' ? (e as LedgerEntitlementsInfo) : undefined;
+  }
+
   /** The repositories that have records. */
   async repos(): Promise<string[]> {
     const body = await this.get<{ repos?: unknown }>('/v1/ledger/repos');
@@ -93,17 +103,26 @@ export class LedgerApi {
 
   /** What the screens show: the account's records, or the sample with the reason when they cannot be read. */
   async load(opts: { org: string; now: number; signedBy?: string }): Promise<LoadResult> {
+    let entitlements: LedgerEntitlementsInfo | undefined;
     try {
+      // The plan first: Bronze has no records to read, and says so instead of failing.
+      entitlements = await this.entitlements().catch((e) => {
+        // A server from before the plans (route unknown) answers 404 like a flag that is off; the records call below tells them apart.
+        if (e instanceof FlagOffError || e instanceof PlanRequiredError) return undefined;
+        throw e;
+      });
+      if (entitlements && !entitlements.record) return { source: 'sample', data: { ...SAMPLE, entitlements }, reason: 'plan' };
       const names = await this.repos();
       const repos: RepoRecords[] = [];
       for (const repo of names) {
         const records = await this.records(repo);
         repos.push({ repo, records, chainOk: verifyChain(records).ok });
       }
-      return { source: 'server', data: buildLedgerData({ org: opts.org, now: opts.now, repos, ...(opts.signedBy ? { signedBy: opts.signedBy } : {}) }) };
+      const data = buildLedgerData({ org: opts.org, now: opts.now, repos, ...(opts.signedBy ? { signedBy: opts.signedBy } : {}) });
+      return { source: 'server', data: entitlements ? { ...data, entitlements } : data };
     } catch (e) {
-      const reason = e instanceof SignedOutError ? 'signed_out' : e instanceof FlagOffError ? 'flag_off' : e instanceof TypeError || (e instanceof Error && e.name === 'TimeoutError') ? 'unreachable' : 'error';
-      return { source: 'sample', data: SAMPLE, reason };
+      const reason = e instanceof SignedOutError ? 'signed_out' : e instanceof FlagOffError ? 'flag_off' : e instanceof PlanRequiredError ? 'plan' : e instanceof TypeError || (e instanceof Error && e.name === 'TimeoutError') ? 'unreachable' : 'error';
+      return { source: 'sample', data: entitlements ? { ...SAMPLE, entitlements } : SAMPLE, reason };
     }
   }
 }

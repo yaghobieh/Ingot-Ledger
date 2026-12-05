@@ -121,3 +121,32 @@ describe('real data that was not license-checked', () => {
     expect(renderToStaticMarkup(<ReportsScreen data={SAMPLE} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} />)).toContain('214');
   });
 });
+
+describe('plans on the screens (IDEA-1450)', () => {
+  const base = { record: false, sbom: false, licenseCheck: false, signedReport: false, pdf: false, teamChain: false, adminView: false, ownKey: false, auditExport: false };
+  const silver = { ...base, tier: 'lite' as const, label: 'Silver', record: true, sbom: true };
+  const gold = { ...silver, tier: 'full' as const, label: 'Gold', licenseCheck: true, signedReport: true, pdf: true };
+  const real = (entitlements: typeof silver) => ({ ...SAMPLE, sample: undefined, repos: ['acme/shop'], entitlements });
+  const buttons = (html: string) => [...html.matchAll(/<button[^>]*?(disabled)?[^>]*>([^<]*)<\/button>/g)].map((m) => [m[2], /disabled/.test(m[0])] as const);
+  const reports = (data: Parameters<typeof ReportsScreen>[0]['data']) => renderToStaticMarkup(<ReportsScreen data={data} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} onExport={noop} />);
+
+  it('Silver: the SBOM is on, the PDF and the signed report are off and say from which plan', () => {
+    const h = reports(real(silver));
+    expect(buttons(h)).toEqual([['Download PDF', true], ['Signed report', true], ['SBOM', false]]);
+    expect(h).toContain('Silver includes the SBOM, not signed reports or the PDF. Included from Gold.');
+    expect(h).toContain('title="Included from Gold."');
+  });
+  it('Gold: everything is on and there is no plan note', () => {
+    const h = reports(real(gold));
+    expect(buttons(h)).toEqual([['Download PDF', false], ['Signed report', false], ['SBOM', false]]);
+    expect(h).not.toContain('includes the SBOM');
+  });
+  it('the license list says it is not in the plan instead of "Nothing here"', () => {
+    const h = renderToStaticMarkup(<LicensesScreen findings={[]} filter="open" onFilter={noop} real checked={false} notIncluded="Included from Gold." />);
+    expect(h).toContain('The license check is not in your plan. Included from Gold.');
+  });
+  it('Bronze: the overview says the sample is a preview and from which plan recording starts', () => {
+    const h = renderToStaticMarkup(<OverviewScreen data={{ ...SAMPLE, entitlements: { ...base, tier: 'preview', label: 'Bronze' } }} range="30d" onRange={noop} />);
+    expect(h).toContain('Your plan (Bronze) shows a preview with sample data. Recording your AI changes is included from Silver.');
+  });
+});

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { buildLedgerData, exportSbom, reportPdf, readLockfile, unlicensed, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
+import { buildLedgerData, exportSbom, needsPlan, reportPdf, readLockfile, unlicensed, type LedgerEntitlementsInfo, type LedgerFeature, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
 import { assembleSignedReport, fileDigest, reportBody, signReport, verifyChain, verifyReport, type ChainRecord, type ReportBody, type SignedReport } from '@ingot-ledger/core/report';
 import type { ExportReportRequest, ExportResult } from '../shared/ipc';
 
@@ -85,6 +85,20 @@ export interface ExportDeps {
   now: () => number;
   /** True when the screens show the sample: nothing real to export. */
   isSample: () => boolean;
+  /** What the plan includes, from the last load; undefined when unknown (nothing is limited then). The server enforces it too. */
+  entitlements?: () => LedgerEntitlementsInfo | undefined;
+}
+
+const LABEL_OF: Partial<Record<LedgerFeature, string>> = { sbom: 'The SBOM', pdf: 'The PDF', signedReport: 'Signed reports' };
+
+/** The refusal for a feature the plan lacks, or undefined. */
+function planRefusal(deps: ExportDeps, features: LedgerFeature[]): ExportResult | undefined {
+  const e = deps.entitlements?.();
+  for (const f of features) {
+    const note = needsPlan(e, f);
+    if (note) return { ok: false, reason: 'plan', message: `${f === 'ownKey' ? 'Your own signing key is an Enterprise option.' : `${LABEL_OF[f] ?? 'This'} is not in your plan. ${note}`}` };
+  }
+  return undefined;
 }
 
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ledger';
@@ -131,6 +145,8 @@ async function sbomFiles(repo: string, release: string, comps: SbomComponent[], 
 /** Download the SBOM (CycloneDX and SPDX) for the packages of the chosen lock files. */
 export async function runExportSbom(repo: string, deps: ExportDeps): Promise<ExportResult> {
   if (deps.isSample()) return { ok: false, reason: 'sample', message: 'Sign in with an account that has Ledger turned on to export real data.' };
+  const refused = planRefusal(deps, ['sbom']);
+  if (refused) return refused;
   try {
     const locks = await deps.dialogs.pickLockfiles();
     if (!locks?.length) return { ok: false, reason: 'cancelled' };
@@ -151,6 +167,8 @@ export async function runExportSbom(repo: string, deps: ExportDeps): Promise<Exp
  */
 export async function runExportReport(req: ExportReportRequest, deps: ExportDeps): Promise<ExportResult> {
   if (deps.isSample()) return { ok: false, reason: 'sample', message: 'Sign in with an account that has Ledger turned on to export real data.' };
+  const refused = planRefusal(deps, ['signedReport', ...(req.pdf ? (['pdf'] as const) : []), ...(req.includeSbom ? (['sbom'] as const) : []), ...(deps.signer.kind === 'own_key' ? (['ownKey'] as const) : [])]);
+  if (refused) return refused;
   try {
     const records = await deps.api.records(req.repo);
     if (records.length === 0) return { ok: false, reason: 'no_records', message: `${req.repo} has no records yet.` };
