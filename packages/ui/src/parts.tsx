@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react';
+import type { Tone } from '@ingot-ledger/core';
+
+export function StatusDot({ tone }: { tone: Tone }) {
+  return <span className={`lg-dot lg-dot--${tone}`} aria-hidden="true" />;
+}
+
+export function Status({ tone, label }: { tone: Tone; label: string }) {
+  return (
+    <span className="lg-status">
+      <StatusDot tone={tone} />
+      {label}
+    </span>
+  );
+}
+
+/** The iOS-style segmented control: one choice of a few. */
+export function Segmented<K extends string>({ label, options, value, onChange }: { label: string; options: { key: K; label: string }[]; value: K; onChange: (key: K) => void }) {
+  return (
+    <div className="lg-seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.key} type="button" aria-pressed={o.key === value} onClick={() => onChange(o.key)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A titled grouped list: small grey heading over a rounded box of rows. */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="lg-section">
+      <h2>{title}</h2>
+      <div className="lg-group">{children}</div>
+    </section>
+  );
+}
+
+/** A label and a value, for the facts of one change. */
+export function FactRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="lg-row">
+      <span className="lg-row__key">{label}</span>
+      <span className={`lg-row__val${mono ? ' lg-row__val--mono' : ''}`}>{value}</span>
+    </div>
+  );
+}
+
+export const Chevron = () => (
+  <span className="lg-row__chev" aria-hidden="true">
+    ›
+  </span>
+);
