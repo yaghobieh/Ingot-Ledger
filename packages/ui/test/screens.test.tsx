@@ -283,3 +283,11 @@ describe('the Changes search box', () => {
     expect(renderToStaticMarkup(<ChangesScreen data={{ ...SAMPLE, sample: false, changes: [] }} />)).not.toContain('type="search"');
   });
 });
+
+describe('the Changes status filter', () => {
+  it('offers All and each state, All first and chosen', () => {
+    const html = renderToStaticMarkup(<ChangesScreen data={SAMPLE} />);
+    expect(html).toMatch(/aria-pressed="true">All</);
+    for (const label of ['Sealed', 'License match', 'Awaiting review']) expect(html).toContain(`>${label}<`);
+  });
+});
