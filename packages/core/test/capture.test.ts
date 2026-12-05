@@ -33,6 +33,12 @@ describe('adapters', () => {
     expect(d).toMatchObject({ source: 'ingot_review', changeId: 'pr-acme/shop#412', reviewer: 'dana', approver: 'lee' });
     expect(draftProblems(d)).toEqual([]);
   });
+  it('ingot review: aiMade false is carried, true is left out of the draft', async () => {
+    const e = { ...base, prNumber: 7, prUrl: 'https://github.com/acme/shop/pull/7', agent: 'Ingot Review', reviewer: '', approver: '' };
+    expect((await fromIngotReview({ ...e, aiMade: false })).aiMade).toBe(false);
+    expect('aiMade' in (await fromIngotReview({ ...e, aiMade: true }))).toBe(false);
+    expect('aiMade' in (await fromIngotReview(e))).toBe(false);
+  });
   it('audit import: marked as imported, with a hash of the entry and not of a prompt', async () => {
     const e = { repo: 'acme/shop', entryId: 'e1', model: 'Blaze', agent: 'Rex', actor: 'dana', at: '2026-12-01T10:00:00Z' };
     const d = await fromAuditImport(e);

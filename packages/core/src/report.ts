@@ -44,14 +44,17 @@ export interface ChainRecord {
   approver?: unknown;
   commit?: unknown;
   prUrl?: unknown;
+  /** Absent on records older than IDEA-1441: those are AI-made. */
+  aiMade?: unknown;
   prevHash: string;
   hash: string;
 }
 
 export function recordHash(r: Omit<ChainRecord, 'hash'>): string {
-  return sha256(
-    canonicalJson([r.prevHash, r.ts, r.ownerId, r.repo, r.seq, r.userId, r.source, r.changeId, r.model, r.modelRevision, r.agent, r.agentVersion, r.promptHash, r.contextFiles, r.edits, r.reviewer, r.approver, r.commit, r.prUrl]),
-  );
+  const fields: unknown[] = [r.prevHash, r.ts, r.ownerId, r.repo, r.seq, r.userId, r.source, r.changeId, r.model, r.modelRevision, r.agent, r.agentVersion, r.promptHash, r.contextFiles, r.edits, r.reviewer, r.approver, r.commit, r.prUrl];
+  // Same rule as the server: the flag is appended only when false, so every older record keeps its hash.
+  if (r.aiMade === false) fields.push(false);
+  return sha256(canonicalJson(fields));
 }
 
 export interface ChainCheck {

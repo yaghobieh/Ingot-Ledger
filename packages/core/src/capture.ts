@@ -48,6 +48,8 @@ export interface LedgerDraft {
   approver: string;
   commit: string;
   prUrl: string;
+  /** False when the change carries no Ingot agent marker: the record then says a person made it. Absent means true. */
+  aiMade?: boolean;
 }
 
 const FIELD_MAX = 300;
@@ -143,11 +145,14 @@ export interface IngotReviewEvent extends Common {
   agent: string;
   reviewer: string;
   approver: string;
+  /** False when the pull request has no Ingot agent marker (co-author trailer or agent label). Defaults to true. */
+  aiMade?: boolean;
 }
 export async function fromIngotReview(e: IngotReviewEvent): Promise<LedgerDraft> {
   return {
     repo: e.repo, source: 'ingot_review', changeId: `pr-${e.repo}#${e.prNumber}`, model: e.model, modelRevision: e.modelRevision ?? '', agent: e.agent, agentVersion: e.agentVersion ?? '',
     promptHash: await hashPrompt(e.prompt), contextFiles: files(e.contextFiles), edits: edits(e.edits), reviewer: e.reviewer, approver: e.approver, commit: lower(e.commit), prUrl: e.prUrl,
+    ...(e.aiMade === false ? { aiMade: false } : {}),
   };
 }
 

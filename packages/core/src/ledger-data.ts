@@ -23,6 +23,8 @@ export interface ServerRecord {
   approver?: unknown;
   commit?: unknown;
   prUrl?: unknown;
+  /** False: the change had no Ingot agent marker, so it is not counted as AI-made. Absent means true. */
+  aiMade?: unknown;
   hash: string;
 }
 
@@ -112,10 +114,15 @@ export interface BuildInput {
 /** The screens' data for the records of an account. One change per (repo, change id): later records of the same change are its timeline. Newest first. */
 export function buildLedgerData(input: BuildInput): LedgerData {
   const changes: LedgerChange[] = [];
+  let unmarked = 0;
   for (const { repo, records } of input.repos) {
     const byChange = new Map<string, ServerRecord[]>();
     for (const r of [...records].sort((a, b) => a.seq - b.seq)) byChange.set(r.changeId, [...(byChange.get(r.changeId) ?? []), r]);
-    for (const group of byChange.values()) changes.push(toChange(repo, group, input.now));
+    for (const group of byChange.values()) {
+      // A change counts as AI-made unless every record of it says otherwise.
+      if (group.every((r) => r.aiMade === false)) unmarked += 1;
+      else changes.push(toChange(repo, group, input.now));
+    }
   }
   changes.sort((a, b) => a.ageDays - b.ageDays || b.id.localeCompare(a.id));
   const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
@@ -138,6 +145,7 @@ export function buildLedgerData(input: BuildInput): LedgerData {
     reports: Object.fromEntries(input.repos.map((r) => [r.repo, scope(r.repo, [r])])),
     licenseChecked: false,
     chainOk: input.repos.every((r) => r.chainOk),
+    ...(unmarked > 0 ? { unmarkedReviews: unmarked } : {}),
     changes,
     findings: [],
     report: scope(input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`, input.repos),
