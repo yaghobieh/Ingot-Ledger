@@ -59,7 +59,7 @@ export const reportRequest = (kind: ExportKind, repo: string, includeSbom: boole
 
 /** What a finished export says. Cancelling says nothing. */
 export const exportMessage = (r: ExportResult): ExportStatus => {
-  if (r.ok) return { busy: false, canReveal: r.files.length > 0, message: r.files.length === 1 ? `Saved ${r.files[0]}` : `Saved ${r.files.length} files: ${r.files.join(', ')}` };
+  if (r.ok) return { busy: false, canReveal: r.files.length > 0, message: `${r.files.length === 1 ? `Saved ${r.files[0]}` : `Saved ${r.files.length} files: ${r.files.join(', ')}`}${r.omitted ? ' The license findings were left out: the Ingot server does not take them yet.' : ''}` };
   if (r.reason === 'cancelled') return { busy: false };
   return { busy: false, error: true, message: r.message ?? REASON[r.reason] };
 };

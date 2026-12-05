@@ -68,3 +68,18 @@ describe('reportPdf', () => {
     expect(text(reportPdf(REPORT, records(3)))).toBe(pdf);
   });
 });
+
+describe('license findings in the PDF (IDEA-1501)', () => {
+  const withBlock = (lf: NonNullable<PdfReport['body']['licenseFindings']>): string => text(reportPdf({ ...REPORT, body: { ...REPORT.body, licenseFindings: lf } }, records(3)));
+  it('lists the counts, each finding with its state, and who decided it', () => {
+    const pdf = withBlock({ v: 1, checked: 2, total: 2, open: 1, accepted: 1, rewritten: 0, items: [{ changeId: 'chg-1', path: 'src/a.ts', license: 'GPL-3.0-only', state: 'open' }, { changeId: 'chg-2', path: 'src/b.ts', license: 'MPL-2.0', state: 'accepted', decidedBy: 'dana@acme.com', decidedAt: '2026-12-04T09:00:00Z', note: 'dual licensed' }] });
+    for (const s of ['License findings', 'Changes license-checked', '2 of 2', 'OPEN', 'ACCEPTED', 'src/b.ts', 'by dana@acme.com on 2026-12-04: dual licensed']) expect(pdf).toContain(s);
+    expect(pdf).not.toContain('Only the first');
+  });
+  it('says when the list is cut', () => {
+    expect(withBlock({ v: 1, checked: 1, total: 1, open: 300, accepted: 0, rewritten: 0, items: [], truncated: true })).toContain('Only the first 0 findings are listed');
+  });
+  it('no block, no section', () => {
+    expect(text(reportPdf(REPORT, records(3)))).not.toContain('License findings');
+  });
+});

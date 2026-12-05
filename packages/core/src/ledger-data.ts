@@ -1,4 +1,4 @@
-import type { ChangeStatus, FindingState, LedgerChange, LedgerData, LicenseFinding, ReportScope } from './model.js';
+import type { ChangeStatus, FindingState, LedgerChange, LedgerData, LicenseFinding, LicenseFindingsBlock, ReportScope } from './model.js';
 
 /**
  * Records of ingot-server (IDEA-1418) as the screens show them. Pure, so it also runs in the main process and in tests.
@@ -188,4 +188,20 @@ export function viewFor(data: LedgerData, repo: string | undefined): LedgerData 
   // The coverage of a repository is counted from its own changes, so one unchecked repo does not hide another's count.
   const coverage = data.licenseCoverage ? { checked: changes.filter((c) => c.licenseCheck !== 'Not checked').length, total: changes.length } : undefined;
   return { ...data, changes, findings: data.findings.filter((f) => f.repo === repo), ...(coverage ? { licenseCoverage: coverage, licenseChecked: coverage.total > 0 && coverage.checked === coverage.total } : {}), report };
+}
+
+/** Most findings listed in a signed report; the counts always cover all of them. The server accepts up to the same number. */
+export const REPORT_FINDINGS_MAX = 200;
+
+/**
+ * The `licenseFindings` block of a report for the data of one repository, or undefined when no change was license-checked (a report must not
+ * say anything about checks that did not run). Findings without the server's change id are left out: the block is checked against records.
+ */
+export function licenseFindingsBlock(data: LedgerData): LicenseFindingsBlock | undefined {
+  const coverage = data.licenseCoverage;
+  if (!coverage || coverage.checked === 0) return undefined;
+  const all = data.findings.filter((f) => f.checkId !== undefined);
+  const count = (state: FindingState): number => all.filter((f) => f.state === state).length;
+  const items = all.slice(0, REPORT_FINDINGS_MAX).map((f) => ({ changeId: f.checkId!, path: f.path, license: f.license, state: f.state, ...(f.decidedBy ? { decidedBy: f.decidedBy } : {}), ...(f.decidedAt ? { decidedAt: f.decidedAt } : {}), ...(f.note ? { note: f.note } : {}) }));
+  return { v: 1, checked: coverage.checked, total: coverage.total, open: count('open'), accepted: count('accepted'), rewritten: count('rewritten'), items, ...(all.length > items.length ? { truncated: true as const } : {}) };
 }

@@ -1,4 +1,5 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify, generateKeyPairSync } from 'node:crypto';
+import type { LicenseFindingsBlock } from './model.js';
 
 /**
  * Signed, tamper-evident report of Ledger (IDEA-1422). Node only (it uses node:crypto), so it is a separate entry point
@@ -94,6 +95,8 @@ export interface ReportBody {
   files: { name: string; sha256: string }[];
   /** Who signed: the Ingot account service (its public key is published) or the customer's own key (enterprise). Absent on older reports (a local interim key). */
   signedWith?: 'ingot_server' | 'own_key';
+  /** Optional (IDEA-1501): the license findings and the decisions on them. Absent on older reports and when no change was license-checked. */
+  licenseFindings?: LicenseFindingsBlock;
 }
 
 export interface SignedReport {

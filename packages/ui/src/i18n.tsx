@@ -92,8 +92,12 @@ export const tSource = (t: T, source: string): string => t(source);
  * A sentence the main process wrote in English (export and signing messages). Known sentences are translated; anything else is shown as it is,
  * because a clear English sentence is better than a wrong translation.
  */
+const LEFT_OUT = ' The license findings were left out: the Ingot server does not take them yet.';
+
 export function tServerMessage(t: T, message: string): string {
   if (hasMessage(message)) return t(message);
+  // "Saved ..." followed by the sentence that says the license findings were left out of the report.
+  if (message.endsWith(LEFT_OUT)) return `${tServerMessage(t, message.slice(0, -LEFT_OUT.length))} ${t(LEFT_OUT.trim())}`;
   let m = /^(.+) has no records yet\.$/.exec(message);
   if (m?.[1]) return t('{repo} has no records yet.', { repo: m[1] });
   m = /^The record chain of (.+) is broken at record (\d+)\. A report cannot be signed\.$/.exec(message);

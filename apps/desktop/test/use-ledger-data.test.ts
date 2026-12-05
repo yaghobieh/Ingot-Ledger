@@ -6,6 +6,7 @@ describe('what an export says', () => {
     expect(exportMessage({ ok: true, files: ['/a/x.json'] })).toEqual({ busy: false, canReveal: true, message: 'Saved /a/x.json' });
     expect(exportMessage({ ok: true, files: ['/a/1', '/a/2'] }).message).toBe('Saved 2 files: /a/1, /a/2');
     expect(exportMessage({ ok: false, reason: 'error' }).canReveal).toBeUndefined();
+    expect(exportMessage({ ok: true, files: ['/a/x.json'], omitted: 'license_findings' }).message).toBe('Saved /a/x.json The license findings were left out: the Ingot server does not take them yet.');
   });
   it('says nothing when the person cancels', () => {
     expect(exportMessage({ ok: false, reason: 'cancelled' })).toEqual({ busy: false });

@@ -220,6 +220,37 @@ describe('exports', () => {
     expect(await run([{ changeId: 'chg-1', findings: [f] }, { changeId: 'chg-2', findings: [] }])).toBe(1);
     expect(await run([{ changeId: 'chg-1', findings: [] }, { changeId: 'chg-2', findings: [] }])).toBe(0);
   });
+  it('license decisions go into the signed report, which verifies; an older server that refuses the block gets a report without it, and the person is told (IDEA-1501)', async () => {
+    const records = chain('acme/shop', 2);
+    const f = (state: string, extra: object = {}) => ({ path: 'a.ts', license: 'MPL-2.0', match: 100, source: 'declared in the file header', state, ...extra });
+    const checks = [{ changeId: 'chg-1', findings: [f('accepted', { decidedBy: 'dana@acme.com', decidedAt: '2026-12-04T09:00:00Z', note: 'dual licensed' })] }, { changeId: 'chg-2', findings: [] }];
+    const read = (out: string) => JSON.parse(readFileSync(join(out, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport;
+    const withChecks = (out: string, sign: (repo: string, body: ReportBody) => Promise<unknown>) => ({ ...deps(records, dialogs(undefined, out), tmp()), api: { records: async () => records, licenseChecks: async () => checks }, signer: serverSigner({ sign } as never) });
+
+    const out = tmp();
+    const ok = await runExportReport({ repo: 'acme/shop', includeSbom: false }, withChecks(out, async (_r, body) => serverSignature(body)));
+    expect(ok).toEqual({ ok: true, files: expect.any(Array) });
+    expect(read(out).body.licenseFindings).toMatchObject({ v: 1, checked: 2, total: 2, open: 0, accepted: 1, items: [{ state: 'accepted', decidedBy: 'dana@acme.com', note: 'dual licensed' }] });
+    expect(verifyReport(read(out), { records })).toEqual({ ok: true, problems: [] });
+
+    const seen: boolean[] = [];
+    const old = tmp();
+    const r = await runExportReport({ repo: 'acme/shop', includeSbom: false }, withChecks(old, async (_r, body) => {
+      seen.push('licenseFindings' in body);
+      if ('licenseFindings' in body) throw new SignRefusedError('invalid_report', 400);
+      return serverSignature(body);
+    }));
+    expect(seen).toEqual([true, false]);
+    expect(r).toMatchObject({ ok: true, omitted: 'license_findings' });
+    expect(read(old).body.licenseFindings).toBeUndefined();
+    expect(verifyReport(read(old), { records }).ok).toBe(true);
+
+    // another refusal is not the block's fault: it is not retried and nothing is written
+    const no = tmp(); const calls: number[] = [];
+    expect(await runExportReport({ repo: 'acme/shop', includeSbom: false }, withChecks(no, async () => { calls.push(1); throw new SignRefusedError('signing_not_configured', 503); }))).toMatchObject({ ok: false });
+    expect(calls).toHaveLength(1);
+    expect(readdirSync(no)).toEqual([]);
+  });
   it('signed report with the SBOM: files written, report verifies against the records, digests match', async () => {
     const work = tmp(); const out = tmp(); const records = chain('acme/shop', 3);
     const r = await runExportReport({ repo: 'acme/shop', includeSbom: true }, deps(records, dialogs([lock(work)], out), work));

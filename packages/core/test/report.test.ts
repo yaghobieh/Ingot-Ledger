@@ -79,6 +79,28 @@ describe('signed report', () => {
   });
 });
 
+describe('license findings in the signed body (IDEA-1501)', () => {
+  const key = generateSigningKey();
+  const chain = makeChain(2);
+  const block = { v: 1 as const, checked: 2, total: 2, open: 0, accepted: 1, rewritten: 0, items: [{ changeId: 'chg-1', path: 'a.ts', license: 'MPL-2.0', state: 'accepted' as const, decidedBy: 'dana@acme.com', decidedAt: '2026-12-04T09:00:00Z', note: 'dual licensed' }] };
+  it('a report that carries the block signs, verifies and survives a JSON round trip', () => {
+    const r = signReport({ ...body, licenseFindings: block }, chain, key.privateKey);
+    expect(r.body.licenseFindings).toEqual(block);
+    expect(verifyReport(JSON.parse(JSON.stringify(r)))).toEqual({ ok: true, problems: [] });
+  });
+  it('the block is covered by the signature: changing a decision is caught', () => {
+    const r = JSON.parse(JSON.stringify(signReport({ ...body, licenseFindings: block }, chain, key.privateKey)));
+    r.body.licenseFindings.items[0].state = 'rewritten';
+    expect(verifyReport(r).problems).toContain('body_changed');
+    const dropped = JSON.parse(JSON.stringify(signReport({ ...body, licenseFindings: block }, chain, key.privateKey)));
+    delete dropped.body.licenseFindings;
+    expect(verifyReport(dropped).problems).toContain('body_changed');
+  });
+  it('a report without the block (older apps) still verifies, as does a report from the server before this field existed', () => {
+    expect(verifyReport(signReport(body, chain, key.privateKey)).ok).toBe(true);
+  });
+});
+
 describe('aiMade in the hash', () => {
   it('true or absent keeps the older hash; false changes it and is covered by it', () => {
     const [r] = makeChain(1);

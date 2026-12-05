@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { buildLedgerData, exportSbom, needsPlan, reportPdf, readLockfile, unlicensed, type LedgerEntitlementsInfo, type LedgerFeature, type SbomComponent, type ServerLicenseCheck, type SbomFormat } from '@ingot-ledger/core';
+import { buildLedgerData, exportSbom, licenseFindingsBlock, needsPlan, reportPdf, readLockfile, unlicensed, type LedgerEntitlementsInfo, type LedgerFeature, type SbomComponent, type ServerLicenseCheck, type SbomFormat } from '@ingot-ledger/core';
 import { assembleSignedReport, fileDigest, reportBody, signReport, verifyChain, verifyReport, type ChainRecord, type ReportBody, type SignedReport } from '@ingot-ledger/core/report';
 import type { ExportReportRequest, ExportResult } from '../shared/ipc';
 
@@ -33,10 +33,19 @@ export function serverSigner(api: ServerSigning): ReportSigner {
   return {
     kind: 'ingot_server',
     async sign(repo, body, records) {
-      const full = reportBody({ ...body, signedWith: 'ingot_server' }, records);
+      let full = reportBody({ ...body, signedWith: 'ingot_server' }, records);
       let sig;
       try {
-        sig = await api.sign(repo, full);
+        try {
+          sig = await api.sign(repo, full);
+        } catch (e) {
+          // A server from before IDEA-1499 refuses a body with the license findings block (it signs only what it knows). Sign the report
+          // without the block rather than not at all; the caller says it was left out.
+          if (!full.licenseFindings || (e as { code?: unknown }).code !== 'invalid_report') throw e;
+          const { licenseFindings: _left, ...rest } = full;
+          full = rest;
+          sig = await api.sign(repo, full);
+        }
       } catch (e) {
         const code = (e as { code?: unknown }).code;
         if (typeof code === 'string') throw new Error(SIGN_REFUSED[code] ?? `The Ingot server refused to sign (${code}).`);
@@ -189,6 +198,7 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
     const sboms = req.includeSbom ? await sbomFiles(req.repo, 'unreleased', comps, deps) : [];
     const licenseChecks = await deps.api.licenseChecks?.(req.repo).catch(() => undefined);
     const view = buildLedgerData({ org: '', now: deps.now(), repos: [{ repo: req.repo, records, chainOk: true, ...(licenseChecks ? { licenseChecks } : {}) }] });
+    const block = licenseFindingsBlock(view);
     const day = (t: number) => new Date(t).toISOString().slice(0, 10);
     const signed = await deps.signer.sign(
       req.repo,
@@ -201,6 +211,7 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
         // A flag count only when the license check ran over every change: null says "not checked", never "0 flags" for changes nobody checked.
         counts: { changes: view.changes.length, reviewed: view.changes.filter((c) => c.reviewed).length, openLicenseFlags: view.licenseChecked ? view.findings.filter((f) => f.state === 'open').length : null, components: new Set(comps.map((c) => `${c.name}@${c.version}`)).size, unlicensed: unlicensed(comps), ...(view.unmarkedReviews ? { unmarkedReviews: view.unmarkedReviews } : {}) },
         files: sboms.map((f) => fileDigest(f.name, f.text)),
+        ...(block ? { licenseFindings: block } : {}),
       },
       records,
     );
@@ -212,7 +223,7 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
     files.push(await writeNew(dir, `${slug(req.repo)}-report-${day(deps.now())}.json`, `${JSON.stringify(signed, null, 2)}\n`));
     // The PDF repeats the signed report for people; the JSON stays the thing that is verified, so the PDF is never written without it.
     if (req.pdf) files.push(await writeNew(dir, `${slug(req.repo)}-report-${day(deps.now())}.pdf`, reportPdf(signed, records)));
-    return { ok: true, files };
+    return { ok: true, files, ...(block && !signed.body.licenseFindings ? { omitted: 'license_findings' as const } : {}) };
   } catch (e) {
     return err(e instanceof Error ? e.message : 'The report could not be written.');
   }

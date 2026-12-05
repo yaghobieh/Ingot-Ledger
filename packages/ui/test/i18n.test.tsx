@@ -107,6 +107,7 @@ describe('messages the main process writes in English', () => {
     expect(tServerMessage(he, 'The record chain of acme/shop is broken at record 3. A report cannot be signed.')).toContain('acme/shop');
     expect(tServerMessage(makeT('es'), 'Signed reports is not in your plan. Included from Gold.')).toBe('Los informes firmados no está en tu plan. Incluido desde Gold.');
     expect(tServerMessage(makeT('es'), 'Saved 2 files: a.json, a.pdf')).toBe('Guardados 2 archivos: a.json, a.pdf');
+    expect(tServerMessage(makeT('es'), 'Saved a.json The license findings were left out: the Ingot server does not take them yet.')).toBe('Guardado a.json Los hallazgos de licencias se dejaron fuera: el servidor de Ingot aún no los admite.');
     expect(tServerMessage(makeT('es'), 'The Ingot server refused to sign (boom).')).toBe('El servidor de Ingot se negó a firmar (boom).');
   });
   it('an unknown sentence is shown as it is, not guessed', () => {

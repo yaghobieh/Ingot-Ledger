@@ -17,6 +17,8 @@ export interface PdfReport {
     counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number; unmarkedReviews?: number };
     files: { name: string; sha256: string }[];
     signedWith?: string;
+    /** Optional (IDEA-1501). */
+    licenseFindings?: { v: number; checked: number; total: number; open: number; accepted: number; rewritten: number; items: { changeId: string; path: string; license: string; state: string; decidedBy?: string; decidedAt?: string; note?: string }[]; truncated?: boolean };
   };
   bodyHash: string;
   alg: string;
@@ -126,6 +128,18 @@ function layout(report: PdfReport, records: readonly PdfRecord[]): Line[] {
   pair('Open license flags', body.counts.openLicenseFlags === null ? 'not checked (the license check did not run)' : String(body.counts.openLicenseFlags));
   pair('Components in the SBOM', String(body.counts.components));
   pair('Components without a license', String(body.counts.unlicensed));
+
+  const lf = body.licenseFindings;
+  if (lf) {
+    head('License findings');
+    pair('Changes license-checked', `${lf.checked} of ${lf.total}`);
+    pair('Open, accepted, rewritten', `${lf.open}, ${lf.accepted}, ${lf.rewritten}`);
+    for (const i of lf.items) {
+      text(`${i.state.toUpperCase()}  ${i.license}  ${i.path}  (${i.changeId})`, { font: 'F3', size: 8, gap: 4 });
+      if (i.decidedBy) text(`  by ${i.decidedBy}${i.decidedAt ? ` on ${i.decidedAt.slice(0, 10)}` : ''}${i.note ? `: ${i.note}` : ''}`, { font: 'F3', size: 8 });
+    }
+    if (lf.truncated) text(`Only the first ${lf.items.length} findings are listed; the counts cover all of them.`);
+  }
 
   if (body.files.length > 0) {
     head('Files this report vouches for (SHA-256)');

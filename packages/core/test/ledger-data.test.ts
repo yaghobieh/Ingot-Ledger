@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLedgerData, changeTitle, type ServerRecord } from '../src/ledger-data.js';
+import { REPORT_FINDINGS_MAX, buildLedgerData, changeTitle, licenseFindingsBlock, type ServerRecord } from '../src/ledger-data.js';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 const rec = (o: Partial<ServerRecord> & { seq: number }): ServerRecord => ({ ts: '2026-12-04T10:00:00Z', repo: 'acme/shop', source: 'ide_review_tray', changeId: `chg-${o.seq}`, model: 'Blaze', agent: 'IDE agent', agentVersion: '0.1', promptHash: 'ab12'.repeat(16), contextFiles: ['a.ts', 'b.ts'], reviewer: 'dana', approver: 'lee', commit: '3f9c2ab1234', prUrl: 'https://github.com/acme/shop/pull/412', hash: `h${o.seq}`.padEnd(64, '0'), ...o });
@@ -131,6 +131,32 @@ describe('license checks in buildLedgerData (IDEA-1474)', () => {
   });
   it('a check for a change with no record is ignored', () => {
     expect(build([{ changeId: 'chg-99', findings: [f('x.ts')] }]).findings).toEqual([]);
+  });
+});
+
+describe('licenseFindingsBlock (IDEA-1501)', () => {
+  const f = (path: string, state = 'open', extra: Record<string, string> = {}) => ({ path, license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state, ...extra });
+  const build = (checks: { changeId: string; findings: ReturnType<typeof f>[] }[] | undefined) => buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1 }), rec({ seq: 2 })], ...(checks ? { licenseChecks: checks } : {}) }] });
+
+  it('nothing checked: no block (the report then simply has none)', () => {
+    expect(licenseFindingsBlock(build(undefined))).toBeUndefined();
+  });
+  it('counts by state, with who decided and when, for the changes that were checked', () => {
+    const b = licenseFindingsBlock(build([{ changeId: 'chg-1', findings: [f('a.ts'), f('b.ts', 'accepted', { decidedBy: 'dana@acme.com', decidedAt: '2026-12-04T09:00:00Z', note: 'dual licensed' })] }, { changeId: 'chg-2', findings: [f('c.ts', 'rewritten')] }]))!;
+    expect(b).toMatchObject({ v: 1, checked: 2, total: 2, open: 1, accepted: 1, rewritten: 1 });
+    expect(b.items).toHaveLength(3);
+    expect(b.items.find((i) => i.path === 'b.ts')).toEqual({ changeId: 'chg-1', path: 'b.ts', license: 'GPL-3.0-only', state: 'accepted', decidedBy: 'dana@acme.com', decidedAt: '2026-12-04T09:00:00Z', note: 'dual licensed' });
+    expect(b.truncated).toBeUndefined();
+  });
+  it('a check with no findings gives a block with zero counts (it was checked)', () => {
+    expect(licenseFindingsBlock(build([{ changeId: 'chg-1', findings: [] }]))).toMatchObject({ checked: 1, total: 2, open: 0, items: [] });
+  });
+  it('more than the cap: the list is cut and says so, the counts still cover everything', () => {
+    const many = Array.from({ length: REPORT_FINDINGS_MAX + 5 }, (_, i) => f(`f${i}.ts`));
+    const b = licenseFindingsBlock(build([{ changeId: 'chg-1', findings: many }]))!;
+    expect(b.items).toHaveLength(REPORT_FINDINGS_MAX);
+    expect(b.truncated).toBe(true);
+    expect(b.open).toBe(REPORT_FINDINGS_MAX + 5);
   });
 });
 

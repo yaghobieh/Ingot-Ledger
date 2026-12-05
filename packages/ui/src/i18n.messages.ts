@@ -98,6 +98,7 @@ export const ROWS: readonly Row[] = [
   ['Sign in again to change this.', 'Inicia sesión de nuevo para cambiar esto.', 'התחברו שוב כדי לשנות זאת.'],
   ['Sign in with an account that has Ledger turned on to change findings.', 'Inicia sesión con una cuenta que tenga Ledger activado para cambiar hallazgos.', 'התחברו עם חשבון שבו Ledger פעיל כדי לשנות ממצאים.'],
   ['The change was not saved. Try again.', 'El cambio no se guardó. Inténtalo de nuevo.', 'השינוי לא נשמר. נסו שוב.'],
+  ['The license findings were left out: the Ingot server does not take them yet.', 'Los hallazgos de licencias se dejaron fuera: el servidor de Ingot aún no los admite.', 'ממצאי הרישיונות הושמטו: שרת Ingot עדיין לא מקבל אותם.'],
   ['None yet', 'Ninguno todavía', 'עדיין אין'],
   ['No repository yet', 'Aún no hay repositorio', 'עדיין אין מאגר'],
   ['Always in a signed report', 'Siempre en un informe firmado', 'תמיד בדוח חתום'],

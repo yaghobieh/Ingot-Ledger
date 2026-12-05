@@ -64,6 +64,22 @@ export interface LicenseFinding {
   note?: string;
 }
 
+/**
+ * The optional `licenseFindings` block of a signed report (version 1 of the block, IDEA-1501): how many changes were license-checked, the open,
+ * accepted and rewritten counts, and the findings with who decided, when and why. Additive: reports without it are valid and read the same.
+ */
+export interface LicenseFindingsBlock {
+  v: 1;
+  checked: number;
+  total: number;
+  open: number;
+  accepted: number;
+  rewritten: number;
+  items: { changeId: string; path: string; license: string; state: FindingState; decidedBy?: string; decidedAt?: string; note?: string }[];
+  /** True when there are more findings than `items` holds (the counts are still of all of them). */
+  truncated?: true;
+}
+
 export interface ReportScope {
   repo: string;
   release: string;

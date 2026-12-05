@@ -26,7 +26,7 @@ export type LoadResult =
   | { source: 'sample'; data: LedgerData; reason: 'signed_out' | 'flag_off' | 'plan' | 'unreachable' | 'error' };
 
 export type ExportResult =
-  | { ok: true; files: string[] }
+  | { ok: true; files: string[]; /** The report was signed without its license findings: the server does not take them yet. */ omitted?: 'license_findings' }
   | { ok: false; reason: 'cancelled' | 'sample' | 'plan' | 'no_records' | 'chain_broken' | 'error'; message?: string };
 
 export interface ExportReportRequest {
