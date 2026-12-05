@@ -1,4 +1,4 @@
-import { normalizeLicense } from './license.js';
+import { licenseText, normalizeLicense } from './license.js';
 
 /** SBOM export of Ledger (IDEA-1421): CycloneDX 1.5 and SPDX 2.3, both JSON. Pure and deterministic: the caller passes the time and the id. */
 
@@ -66,13 +66,15 @@ export function toCycloneDx(input: SbomInput): Record<string, unknown> {
     },
     components: unique(input.components).map((c) => {
       const lic = licenseOf(c);
+      const text = lic === NO_LICENSE ? undefined : licenseText(lic);
       return {
         type: 'library',
         'bom-ref': purlOf(c),
         name: c.name,
         version: c.version,
         purl: purlOf(c),
-        ...(lic === NO_LICENSE ? {} : { licenses: [{ license: { id: lic } }] }),
+        // The schema allows a SPDX id, an expression, or a free-text name. Free text must not be passed off as an id.
+        ...(!text ? {} : text.kind === 'id' ? { licenses: [{ license: { id: text.value } }] } : text.kind === 'expression' ? { licenses: [{ expression: text.value }] } : { licenses: [{ license: { name: text.value } }] }),
         ...(c.sha256 ? { hashes: [{ alg: 'SHA-256', content: c.sha256 }] } : {}),
         ...(c.changeId ? { properties: [{ name: 'ingot-ledger:change', value: c.changeId }] } : {}),
       };
@@ -86,6 +88,18 @@ export function toSpdx(input: SbomInput): Record<string, unknown> {
   const tool = input.tool ?? TOOL;
   const comps = unique(input.components);
   const rootId = 'SPDXRef-Repo';
+  // A license that is not an SPDX id becomes a LicenseRef with its text, as SPDX requires.
+  const extracted = new Map<string, string>();
+  const spdxLicense = (c: SbomComponent): string => {
+    const lic = licenseOf(c);
+    if (lic === NO_LICENSE) return NO_LICENSE;
+    const t = licenseText(lic);
+    if (t.kind !== 'other') return t.value;
+    const ref = `LicenseRef-${t.value.replace(/[^A-Za-z0-9.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'unnamed'}`;
+    extracted.set(ref, t.value);
+    return ref;
+  };
+  const licenses = new Map(comps.map((c) => [purlOf(c), spdxLicense(c)]));
   return {
     spdxVersion: 'SPDX-2.3',
     dataLicense: 'CC0-1.0',
@@ -102,14 +116,15 @@ export function toSpdx(input: SbomInput): Record<string, unknown> {
         versionInfo: c.version,
         downloadLocation: 'NOASSERTION',
         filesAnalyzed: false,
-        licenseConcluded: licenseOf(c),
-        licenseDeclared: licenseOf(c),
+        licenseConcluded: licenses.get(purlOf(c)) ?? NO_LICENSE,
+        licenseDeclared: licenses.get(purlOf(c)) ?? NO_LICENSE,
         copyrightText: 'NOASSERTION',
         externalRefs: [{ referenceCategory: 'PACKAGE-MANAGER', referenceType: 'purl', referenceLocator: purlOf(c) }],
         ...(c.sha256 ? { checksums: [{ algorithm: 'SHA256', checksumValue: c.sha256 }] } : {}),
         ...(c.changeId ? { comment: `Added by AI-made change ${c.changeId}` } : {}),
       })),
     ],
+    ...(extracted.size ? { hasExtractedLicensingInfos: [...extracted].sort(([a], [b]) => a.localeCompare(b)).map(([licenseId, extractedText]) => ({ licenseId, extractedText, name: extractedText })) } : {}),
     relationships: comps.map((c) => ({ spdxElementId: rootId, relationshipType: 'DEPENDS_ON', relatedSpdxElement: spdxId(purlOf(c)) })),
   };
 }
