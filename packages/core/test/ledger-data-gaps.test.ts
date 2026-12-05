@@ -23,3 +23,13 @@ describe('gaps in the data the screens build', () => {
     expect(inRange(data.changes, 'all')).toHaveLength(1);
   });
 });
+
+describe('timeline times', () => {
+  it('keep the full time of each record so the screens can show it in the person\'s zone, and none for one that cannot be read', () => {
+    const data = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', records: [rec(), rec({ seq: 2, ts: 'junk', hash: 'h2' })], chainOk: true }] });
+    const tl = data.changes[0]!.timeline;
+    expect(tl[0]?.iso).toBe('2026-12-04T10:00:00Z');
+    expect(tl[1]?.iso).toBeUndefined();
+    expect(tl[1]?.at).toBe('junk');
+  });
+});

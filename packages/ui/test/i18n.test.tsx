@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CHANGE_STATUS, FINDING_STATES, LICENSE_ACTION, RANGES, SAMPLE, SOURCE_LABEL } from '@ingot-ledger/core';
-import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, LocaleProvider, MESSAGE_ROWS, OverviewScreen, ReportsScreen, Shell, SignInScreen, THEME_OPTIONS, NAV, detectLocale, dirOf, hasMessage, makeT, parseLocalePref, resolveLocale, tServerMessage, type Locale } from '@ingot-ledger/ui';
+import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, LocaleProvider, MESSAGE_ROWS, OverviewScreen, ReportsScreen, Shell, SignInScreen, THEME_OPTIONS, NAV, detectLocale, dirOf, formatWhen, hasMessage, makeT, parseLocalePref, resolveLocale, tServerMessage, type Locale } from '@ingot-ledger/ui';
 
 const noop = () => undefined;
 const inLocale = (locale: Locale, node: React.ReactElement) => renderToStaticMarkup(<LocaleProvider locale={locale}>{node}</LocaleProvider>);
@@ -120,5 +120,21 @@ describe('right to left styles', () => {
     expect(css).not.toMatch(/border-(left|right):/);
     expect(css).not.toMatch(/text-align: (left|right)/);
     expect(css).toMatch(/\[dir='rtl'\] \.lg-row__chev/);
+  });
+});
+
+describe('times in the person\'s own language and zone', () => {
+  it('formats a record time per language and zone, and leaves a non-date alone', () => {
+    expect(formatWhen('en', '2026-12-04T10:00:00Z', 'UTC')).toMatch(/Dec 4, 2026.*10:00/);
+    expect(formatWhen('es', '2026-12-04T10:00:00Z', 'Asia/Jerusalem')).toMatch(/4 dic 2026.*12:00/);
+    expect(formatWhen('he', '2026-12-04T10:00:00Z', 'Asia/Jerusalem')).toMatch(/2026/);
+    expect(formatWhen('en', 'not a date')).toBe('not a date');
+  });
+  it('the change screen shows the timeline in that format when the record has a full time, and the fixed text otherwise', () => {
+    const base = SAMPLE.changes[0]!;
+    const withIso = { ...base, timeline: [{ text: 'Recorded from Review tray', at: '12-04 10:00', iso: '2026-12-04T10:00:00Z' }] };
+    expect(inLocale('en', <ChangeScreen change={withIso} />)).toContain('2026');
+    expect(inLocale('en', <ChangeScreen change={withIso} />)).not.toContain('12-04 10:00');
+    expect(inLocale('en', <ChangeScreen change={{ ...base, timeline: [{ text: 'x', at: '08:00' }] }} />)).toContain('08:00');
   });
 });
