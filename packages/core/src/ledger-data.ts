@@ -96,7 +96,7 @@ function toChange(repo: string, all: readonly ServerRecord[], now: number): Ledg
     approvals,
     ...(commit ? { commit: commit.slice(0, 7) } : {}),
     licenseCheck: 'Not checked',
-    timeline: all.map((r) => ({ text: `Recorded from ${SOURCE_LABEL[r.source] ?? r.source}${str(r.approver) ? ', approved' : ''}`, at: clock(r.ts) })),
+    timeline: all.map((r) => ({ text: `Recorded from ${SOURCE_LABEL[r.source] ?? r.source}${str(r.approver) ? ', approved' : ''}`, at: clock(r.ts), ...(Number.isNaN(new Date(r.ts).getTime()) ? {} : { iso: r.ts }) })),
     ageDays,
   };
 }

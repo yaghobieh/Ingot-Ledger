@@ -54,6 +54,13 @@ export function LocaleProvider({ locale, children }: { locale: Locale; children:
 export const useT = (): T => useContext(Ctx).t;
 export const useLocale = (): Locale => useContext(Ctx).locale;
 
+/** A time in the person's own time zone and language ("Dec 4, 2026, 10:00 AM"); `timeZone` is for tests. Anything that is not a date comes back as it was. */
+export function formatWhen(locale: Locale, iso: string, timeZone?: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) }).format(d);
+}
+
 /** "Included from Gold." made by the core in English. */
 export function tNote(t: T, note: string | undefined): string {
   const m = note && /^Included from (.+)\.$/.exec(note);

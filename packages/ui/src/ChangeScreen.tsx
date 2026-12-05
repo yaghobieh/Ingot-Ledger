@@ -1,12 +1,13 @@
 import { CHANGE_STATUS, type LedgerChange } from '@ingot-ledger/core';
 import { FactRow, Group, Status } from './parts';
-import { tChangeTitle, tTimeline, useT, type T } from './i18n';
+import { formatWhen, tChangeTitle, tTimeline, useLocale, useT, type T } from './i18n';
 
 const sealed = (t: T, c: LedgerChange) => t(c.status === 'sealed' ? 'Sealed in the record' : CHANGE_STATUS[c.status].label);
 
 /** The record of one AI change: who made it, who approved it, and what happened in order. */
 export function ChangeScreen({ change: c }: { change: LedgerChange }) {
   const t = useT();
+  const locale = useLocale();
   const st = CHANGE_STATUS[c.status];
   const where = [c.repo, c.pr !== undefined ? t('pull request #{n}', { n: c.pr }) : undefined, c.prState].filter(Boolean).join(' · ');
   return (
@@ -43,7 +44,7 @@ export function ChangeScreen({ change: c }: { change: LedgerChange }) {
       </div>
       <Group title={t('Timeline')}>
         {c.timeline.map((entry) => (
-          <FactRow key={`${entry.at}-${entry.text}`} label={tTimeline(t, entry.text)} value={entry.at} />
+          <FactRow key={`${entry.at}-${entry.text}`} label={tTimeline(t, entry.text)} value={entry.iso ? formatWhen(locale, entry.iso) : entry.at} />
         ))}
       </Group>
     </>

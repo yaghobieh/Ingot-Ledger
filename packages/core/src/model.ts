@@ -34,7 +34,8 @@ export interface LedgerChange {
   tests?: string;
   commit?: string;
   licenseCheck: string;
-  timeline: { text: string; at: string }[];
+  /** `at` is a fixed UTC text; `iso` (records of the account) lets the screens show the time in the person's own time zone and language. */
+  timeline: { text: string; at: string; iso?: string }[];
   /** Days before the sample's "today"; the overview filters on it. */
   ageDays: number;
 }
