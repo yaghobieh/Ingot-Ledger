@@ -63,6 +63,16 @@ describe('yarn.lock', () => {
   it('berry: one entry for several specs, the workspace itself is skipped', () => {
     expect(ids(readYarnLock(fx('yarn-berry.lock')))).toEqual(['@types/ms@0.7.34', 'ms@2.1.3']);
   });
+  const REAL = ['@types/ms@0.7.34', 'debug@4.4.3', 'is-number@7.0.0', 'ms@2.0.0', 'ms@2.1.3'];
+  it('berry 4 (a real yarn.lock made by Yarn 4.5.0): an npm alias is the package it installs, not "old-ms@npm:ms"', () => {
+    expect(ids(readYarnLock(fx('yarn4-real.lock')))).toEqual(REAL);
+  });
+  it('classic (a real yarn.lock made by Yarn 1.22.22): the same alias, from its spec', () => {
+    expect(ids(readYarnLock(fx('yarn1-real.lock')))).toEqual(REAL);
+  });
+  it('yarn 1 and yarn 4 agree on the same project', () => {
+    expect(ids(readYarnLock(fx('yarn1-real.lock')))).toEqual(ids(readYarnLock(fx('yarn4-real.lock'))));
+  });
   it('a random file is an error', () => {
     expect(() => readYarnLock('hello world\nnothing')).toThrow(LockfileError);
   });

@@ -96,29 +96,44 @@ export function readPnpmLock(text: string): SbomComponent[] {
   return [...seen.values()];
 }
 
+/** The package name of a yarn spec or resolution: `ms@npm:^2` is `ms`, `@types/ms@npm:0.7` is `@types/ms`. */
+const specName = (s: string): string => {
+  const at = s.indexOf('@', 1);
+  return at > 0 ? s.slice(0, at) : s;
+};
+
+/** An npm alias spec (`old-ms@npm:ms@2.0.0`) names the package it installs: `ms`. Undefined for any other spec. */
+const aliasTarget = (spec: string): string | undefined => /^@?[^@]+@npm:(@[^/@]+\/[^@]+|[^@:]+)@/.exec(spec)?.[1];
+
 export function readYarnLock(text: string): SbomComponent[] {
-  const lines = text.split(/\r?\n/);
   const out = new Map<string, SbomComponent>();
-  let names: string[] | undefined;
   let sawEntry = false;
-  for (const line of lines) {
+  let cur: { specs: string[]; version?: string; resolution?: string } | undefined;
+  const flush = () => {
+    if (cur?.version && !/@(workspace|link|portal|file):/.test(cur.specs.join(',')) && !/@(workspace|link|portal|file):/.test(cur.resolution ?? '')) {
+      sawEntry = true;
+      // Berry names the installed package in `resolution`; classic has only the specs, where an alias names it after `npm:`.
+      const first = cur.specs[0] ?? '';
+      const name = cur.resolution ? specName(cur.resolution) : (aliasTarget(first) ?? specName(first));
+      if (name) out.set(`${name}@${cur.version}`, comp(name, cur.version));
+    }
+    cur = undefined;
+  };
+  for (const line of text.split(/\r?\n/)) {
     if (line === '' || line.startsWith('#') || line.startsWith('__metadata')) continue;
     if (!line.startsWith(' ')) {
+      flush();
       // "name@^1", "@scope/name@^1", name@npm:^1:   (berry quotes and prefixes with npm:)
-      const specs = line.replace(/:\s*$/, '').split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
-      names = specs.map((s) => { const at = s.lastIndexOf('@'); return at > 0 ? s.slice(0, at) : s; }).filter(Boolean);
-      const resolution = specs.join(',');
-      if (/@(workspace|link|portal|file):/.test(resolution)) names = undefined;
+      cur = { specs: line.replace(/:\s*$/, '').split(',').map((x) => x.trim().replace(/^"|"$/g, '')).filter(Boolean) };
       continue;
     }
+    if (!cur) continue;
     const v = /^ {2}version:?\s+"?([^"\s]+)"?\s*$/.exec(line);
-    if (v?.[1] && names?.[0]) {
-      sawEntry = true;
-      const name = names[0];
-      out.set(`${name}@${v[1]}`, comp(name, v[1]));
-      names = undefined;
-    }
+    if (v?.[1]) cur.version = v[1];
+    const r = /^ {2}resolution:\s+"?([^"]+?)"?\s*$/.exec(line);
+    if (r?.[1]) cur.resolution = r[1];
   }
+  flush();
   if (!sawEntry && text.trim() !== '' && !/^\s*(#.*)?$/.test(text) && !text.includes('__metadata')) throw new LockfileError('yarn.lock has no package entries.');
   return [...out.values()];
 }

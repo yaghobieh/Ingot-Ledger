@@ -34,6 +34,9 @@ const fromLocks = (): SbomComponent[] => [
   ...readLockfile('package-lock.json', fx('package-lock.json')),
   ...readLockfile('pnpm-lock.yaml', fx('pnpm-lock-v9.yaml')),
   ...readLockfile('yarn.lock', fx('yarn-berry.lock')),
+  // made by the real package managers, with an alias
+  ...readLockfile('yarn.lock', fx('yarn4-real.lock')),
+  ...readLockfile('yarn.lock', fx('yarn1-real.lock')),
 ];
 
 describe('exports validate against the official schemas', () => {
