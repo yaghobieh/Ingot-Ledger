@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { Tone } from '@ingot-ledger/core';
+import type { LedgerChange, Tone } from '@ingot-ledger/core';
+import type { T } from './i18n';
 
 export function StatusDot({ tone }: { tone: Tone }) {
   return <span className={`lg-dot lg-dot--${tone}`} aria-hidden="true" />;
@@ -46,6 +47,9 @@ export function FactRow({ label, value, mono = false }: { label: string; value: 
     </div>
   );
 }
+
+/** The grey line under a change: "acme/shop · #412 · Blaze · Review tray". */
+export const metaOf = (t: T, c: Pick<LedgerChange, 'repo' | 'pr' | 'model' | 'source'>): string => [c.repo, c.pr !== undefined ? `#${c.pr}` : undefined, c.model, c.source ? t(c.source) : undefined].filter(Boolean).join(' · ');
 
 export const Chevron = () => (
   <span className="lg-row__chev" aria-hidden="true">
