@@ -39,7 +39,7 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
           </div>
         ))}
       </div>
-      <Group title="Recent changes · sample data">
+      <Group title={data.sample ? 'Recent changes · sample data' : 'Recent changes'}>
         {changes.length === 0 ? <div className="lg-empty">No AI changes in this range.</div> : null}
         {changes.map((c) => {
           const st = CHANGE_STATUS[c.status];

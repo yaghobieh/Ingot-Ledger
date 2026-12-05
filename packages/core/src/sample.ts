@@ -2,6 +2,7 @@ import type { LedgerData } from './model.js';
 
 /** Sample data shown until the app reads the records from ingot-server (IDEA-1418). The screens label it as sample data. */
 export const SAMPLE: LedgerData = {
+  sample: true,
   org: 'acme',
   chainOk: true,
   changes: [

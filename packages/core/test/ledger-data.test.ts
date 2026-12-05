@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { buildLedgerData, changeTitle, type ServerRecord } from '../src/ledger-data.js';
+
+const NOW = Date.parse('2026-12-05T12:00:00Z');
+const rec = (o: Partial<ServerRecord> & { seq: number }): ServerRecord => ({ ts: '2026-12-04T10:00:00Z', repo: 'acme/shop', source: 'ide_review_tray', changeId: `chg-${o.seq}`, model: 'Blaze', agent: 'IDE agent', agentVersion: '0.1', promptHash: 'ab12'.repeat(16), contextFiles: ['a.ts', 'b.ts'], reviewer: 'dana', approver: 'lee', commit: '3f9c2ab1234', prUrl: 'https://github.com/acme/shop/pull/412', hash: `h${o.seq}`.padEnd(64, '0'), ...o });
+
+describe('changeTitle', () => {
+  it('reads the change id', () => {
+    expect(changeTitle('pr-acme/shop#412')).toBe('Pull request #412');
+    expect(changeTitle('zaprex-r42')).toBe('Zaprex run r42');
+    expect(changeTitle('chg-1')).toBe('chg-1');
+  });
+});
+
+describe('buildLedgerData', () => {
+  it('maps a full record and leaves out what the record does not hold', () => {
+    const d = buildLedgerData({ org: 'acme', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1 })] }] });
+    const c = d.changes[0]!;
+    expect(d.sample).toBeUndefined();
+    expect(c).toMatchObject({ title: 'chg-1', pr: 412, model: 'Blaze', agent: 'IDE agent 0.1', source: 'Review tray', status: 'sealed', reviewed: true, fullRecord: true, filesUsed: 2, commit: '3f9c2ab', licenseCheck: 'Not checked', ageDays: 1 });
+    expect(c.promptHash).toMatch(/^sha256 ab12…ab12$/);
+    expect(c.approvals).toEqual([{ label: 'Reviewed', who: 'dana' }, { label: 'Approved', who: 'lee' }]);
+    expect(c.tests).toBeUndefined();
+    expect(d.findings).toEqual([]);
+  });
+  it('a record nobody approved is awaiting review and not a full record', () => {
+    const c = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1, source: 'zaprex', reviewer: '', approver: '' })] }] }).changes[0]!;
+    expect(c).toMatchObject({ status: 'awaiting_review', reviewed: false, fullRecord: false, approvals: [], source: 'Zaprex' });
+    expect(c.askedBy).toBeUndefined();
+  });
+  it('one person who reviewed and approved is shown once', () => {
+    expect(buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1, reviewer: 'dana', approver: 'dana' })] }] }).changes[0]!.approvals).toEqual([{ label: 'Reviewed and approved', who: 'dana' }]);
+  });
+  it('an imported audit entry never shows a prompt hash or counts as a full record', () => {
+    const c = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1, source: 'audit_import', agentVersion: 'audit-import' })] }] }).changes[0]!;
+    expect(c.promptHash).toBeUndefined();
+    expect(c.fullRecord).toBe(false);
+    expect(c.agent).toBe('IDE agent');
+  });
+  it('records of one change are one change with a timeline, the latest wins', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1, changeId: 'x', approver: '' }), rec({ seq: 2, changeId: 'x', ts: '2026-12-04T11:00:00Z' }), rec({ seq: 3, changeId: 'y' })] }] });
+    expect(d.changes).toHaveLength(2);
+    const x = d.changes.find((c) => c.title === 'x')!;
+    expect(x.status).toBe('sealed');
+    expect(x.timeline).toHaveLength(2);
+    expect(x.timeline[1]!.text).toContain('approved');
+  });
+  it('ids are safe in a URL hash and unique across repos', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1 })] }, { repo: 'acme/billing', chainOk: true, records: [rec({ seq: 1, repo: 'acme/billing' })] }] });
+    const ids = d.changes.map((c) => c.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids.every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
+  });
+  it('report scope: one repo shows its name, the head of its chain and the period; a broken chain shows', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, signedBy: 'Local key', components: 12, repos: [{ repo: 'acme/shop', chainOk: false, records: [rec({ seq: 1, ts: '2026-11-20T00:00:00Z' }), rec({ seq: 2 })] }] });
+    expect(d.chainOk).toBe(false);
+    expect(d.report).toMatchObject({ repo: 'acme/shop', period: '2026-11-20 to 2026-12-04', signedBy: 'Local key', components: 12 });
+    expect(d.report.integrity).toBe(`${rec({ seq: 2 }).hash.slice(0, 4)}…${rec({ seq: 2 }).hash.slice(-4)}`);
+  });
+  it('no records at all is an empty, honest state', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [] }] });
+    expect(d.changes).toEqual([]);
+    expect(d.report.period).toBe('No records yet');
+  });
+});

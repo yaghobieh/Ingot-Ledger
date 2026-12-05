@@ -1,0 +1,139 @@
+import type { ChangeStatus, LedgerChange, LedgerData } from './model.js';
+
+/**
+ * Records of ingot-server (IDEA-1418) as the screens show them. Pure, so it also runs in the main process and in tests.
+ * Honest by construction: a field the record does not hold is left empty, never filled with a guess. Records carry no code,
+ * so there are no license findings here; the license check runs on code and has its own entry point.
+ */
+
+/** The fields the screens use from a server record. */
+export interface ServerRecord {
+  seq: number;
+  ts: string;
+  repo: string;
+  source: string;
+  changeId: string;
+  model?: unknown;
+  modelRevision?: unknown;
+  agent?: unknown;
+  agentVersion?: unknown;
+  promptHash?: unknown;
+  contextFiles?: unknown;
+  reviewer?: unknown;
+  approver?: unknown;
+  commit?: unknown;
+  prUrl?: unknown;
+  hash: string;
+}
+
+export interface RepoRecords {
+  repo: string;
+  records: readonly ServerRecord[];
+  /** The hash chain of the repo checked out. */
+  chainOk: boolean;
+}
+
+export const SOURCE_LABEL: Record<string, string> = {
+  ide_review_tray: 'Review tray',
+  zaprex: 'Zaprex',
+  ingot_review: 'Ingot Review',
+  audit_import: 'Audit import',
+};
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const DAY = 86_400_000;
+const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+/** "pr-acme/shop#412" becomes "Pull request #412", "zaprex-r42" becomes "Zaprex run r42"; any other id is shown as it is. */
+export function changeTitle(changeId: string): string {
+  const pr = /^pr-.*#(\d+)$/.exec(changeId);
+  if (pr?.[1]) return `Pull request #${pr[1]}`;
+  if (changeId.startsWith('zaprex-')) return `Zaprex run ${changeId.slice('zaprex-'.length)}`;
+  if (changeId.startsWith('audit-')) return `Imported audit entry ${changeId.slice('audit-'.length)}`;
+  return changeId;
+}
+
+const clock = (ts: string): string => {
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime()) ? ts : `${d.toISOString().slice(5, 10)} ${d.toISOString().slice(11, 16)}`;
+};
+
+function toChange(repo: string, all: readonly ServerRecord[], now: number): LedgerChange {
+  const last = all[all.length - 1]!;
+  const reviewer = str(last.reviewer);
+  const approver = str(last.approver);
+  const model = str(last.model);
+  const agent = [str(last.agent), str(last.agentVersion) && str(last.agentVersion) !== 'audit-import' ? str(last.agentVersion) : ''].filter(Boolean).join(' ');
+  const prUrl = str(last.prUrl);
+  const pr = /\/pull\/(\d+)/.exec(prUrl)?.[1];
+  const commit = str(last.commit);
+  const status: ChangeStatus = approver === '' ? 'awaiting_review' : 'sealed';
+  const imported = last.source === 'audit_import';
+  const approvals: LedgerChange['approvals'] = [];
+  if (reviewer) approvals.push({ label: 'Reviewed', who: reviewer });
+  if (approver && approver !== reviewer) approvals.push({ label: 'Approved', who: approver });
+  else if (approver) approvals[0] = { label: 'Reviewed and approved', who: approver };
+  const ageDays = Math.max(0, Math.floor((now - new Date(last.ts).getTime()) / DAY));
+  return {
+    id: `${slug(repo)}-${last.seq}`,
+    title: changeTitle(last.changeId),
+    repo,
+    ...(pr ? { pr: Number(pr) } : {}),
+    ...(model ? { model } : {}),
+    agent: agent || 'Unknown agent',
+    source: SOURCE_LABEL[last.source] ?? last.source,
+    status,
+    ...(reviewer ? { askedBy: reviewer } : {}),
+    // An imported entry has no prompt: its hash is of the audit entry, so it is not shown as a prompt hash.
+    ...(!imported && str(last.promptHash) ? { promptHash: `sha256 ${str(last.promptHash).slice(0, 4)}…${str(last.promptHash).slice(-4)}` } : {}),
+    filesUsed: Array.isArray(last.contextFiles) ? last.contextFiles.length : 0,
+    reviewed: reviewer !== '',
+    fullRecord: !imported && model !== '' && str(last.agent) !== '' && str(last.promptHash) !== '' && reviewer !== '' && approver !== '' && (commit !== '' || prUrl !== ''),
+    approvals,
+    ...(commit ? { commit: commit.slice(0, 7) } : {}),
+    licenseCheck: 'Not checked',
+    timeline: all.map((r) => ({ text: `Recorded from ${SOURCE_LABEL[r.source] ?? r.source}${str(r.approver) ? ', approved' : ''}`, at: clock(r.ts) })),
+    ageDays,
+  };
+}
+
+export interface BuildInput {
+  org: string;
+  repos: readonly RepoRecords[];
+  /** Milliseconds since the epoch; passed in so the result is reproducible. */
+  now: number;
+  /** Who signs the report, shown on the Reports preview. */
+  signedBy?: string;
+  /** Components of the SBOM, when a lock file was read. */
+  components?: number;
+  release?: string;
+}
+
+/** The screens' data for the records of an account. One change per (repo, change id): later records of the same change are its timeline. Newest first. */
+export function buildLedgerData(input: BuildInput): LedgerData {
+  const changes: LedgerChange[] = [];
+  for (const { repo, records } of input.repos) {
+    const byChange = new Map<string, ServerRecord[]>();
+    for (const r of [...records].sort((a, b) => a.seq - b.seq)) byChange.set(r.changeId, [...(byChange.get(r.changeId) ?? []), r]);
+    for (const group of byChange.values()) changes.push(toChange(repo, group, input.now));
+  }
+  changes.sort((a, b) => a.ageDays - b.ageDays || b.id.localeCompare(a.id));
+  const withRecords = input.repos.filter((r) => r.records.length > 0);
+  const head = withRecords.length === 1 ? withRecords[0]!.records[withRecords[0]!.records.length - 1]!.hash : undefined;
+  const times = withRecords.flatMap((r) => r.records.map((x) => new Date(x.ts).getTime())).filter((t) => !Number.isNaN(t));
+  const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
+  return {
+    org: input.org,
+    chainOk: input.repos.every((r) => r.chainOk),
+    changes,
+    findings: [],
+    report: {
+      repo: input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`,
+      release: input.release ?? 'unreleased',
+      period: times.length ? `${day(Math.min(...times))} to ${day(Math.max(...times))}` : 'No records yet',
+      signedBy: input.signedBy ?? 'not signed yet',
+      integrity: head ? `${head.slice(0, 4)}…${head.slice(-4)}` : 'several chains',
+      components: input.components ?? 0,
+    },
+  };
+}

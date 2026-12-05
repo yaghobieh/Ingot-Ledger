@@ -8,3 +8,4 @@ export * from './license.js';
 export * from './sbom.js';
 export * from './capture.js';
 export * from './lockfiles.js';
+export * from './ledger-data.js';

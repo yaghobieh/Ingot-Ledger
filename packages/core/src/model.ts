@@ -66,6 +66,8 @@ export interface ReportScope {
 }
 
 export interface LedgerData {
+  /** The data is the built-in sample, not records of the account. The screens say so. */
+  sample?: boolean;
   org: string;
   /** The hash chain of the repo checks out. */
   chainOk: boolean;
