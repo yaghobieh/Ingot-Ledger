@@ -1,4 +1,5 @@
 import { FINDING_STATES, LICENSE_ACTION, licenseAction, type FindingState, type LicenseFinding } from '@ingot-ledger/core';
+import { DecisionLine } from './FindingActions';
 import { Chevron, Group, Segmented, Status } from './parts';
 import { tChangeTitle, tNote, tServerMessage, useT } from './i18n';
 
@@ -44,6 +45,7 @@ export function LicensesScreen({ findings, filter, onFilter, real = false, check
                     {f.repo} · {f.path}
                     {f.pr !== undefined ? ` · #${f.pr}` : ''}
                   </div>
+                  <DecisionLine finding={f} />
                 </div>
                 <div className="lg-row__end">
                   <span className="lg-chip">{f.license}</span>
