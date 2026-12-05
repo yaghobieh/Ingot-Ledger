@@ -5,6 +5,7 @@ export { Shell, NAV, type LoadNotice, type NavKey, type ShellProps } from './She
 export { OverviewScreen, type OverviewScreenProps } from './OverviewScreen';
 export { ChangeScreen } from './ChangeScreen';
 export { ChangeMissing } from './ChangeMissing';
+export { ChangesScreen } from './ChangesScreen';
 export { LicensesScreen, type LicensesScreenProps } from './LicensesScreen';
 export { ReportsScreen, DEFAULT_INCLUDE, type ExportKind, type ExportStatus, type Include, type IncludeKey, type ReportsScreenProps } from './ReportsScreen';
 export { LOCALES, LOCALE_NAMES, LOCALE_STORAGE_KEY, LocaleProvider, dirOf, detectLocale, hasMessage, makeT, parseLocalePref, resolveLocale, tServerMessage, useLocale, useT, type Locale, type LocalePref, type T } from './i18n';
