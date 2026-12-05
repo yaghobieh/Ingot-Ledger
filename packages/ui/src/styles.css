@@ -79,6 +79,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .lg-stat { padding: 22px 24px; }
 .lg-stat + .lg-stat { border-inline-start: 1px solid var(--hairline); }
 .lg-stat__label { font-size: 13px; color: var(--muted); }
+.lg-stat__note { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .lg-stat__value { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; }
 .lg-section h2 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0.01em; }
 .lg-group { border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; }

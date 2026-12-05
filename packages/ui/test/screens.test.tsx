@@ -115,8 +115,19 @@ describe('real data that was not license-checked', () => {
     expect(reports).toMatch(/License flags\s*<div class="lg-paper__num">—</);
     expect(reports).toMatch(/Components\s*<div class="lg-paper__num">—</);
     const licenses = renderToStaticMarkup(<LicensesScreen findings={[]} filter="open" onFilter={noop} real checked={false} />);
-    expect(licenses).toContain('has not run on these changes yet');
+    expect(licenses).toContain('No change has a license check yet');
     expect(licenses).not.toContain('sample data');
+  });
+  it('partly checked: the count says how many were checked, the Licenses screen shows real findings with their reason, not a percentage', () => {
+    const finding = { id: 'f1', title: 'Pull request #7', repo: 'acme/shop', path: 'src/a.ts', changeId: 'acme-shop-1', pr: 7, license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state: 'open' as const };
+    const partial = { ...real, licenseChecked: false, licenseCoverage: { checked: 2, total: 5 }, findings: [finding] };
+    // the overview filters findings by change: use a change that is in range
+    const withChange = { ...partial, changes: [{ ...SAMPLE.changes[0]!, id: 'acme-shop-1', ageDays: 1 }] };
+    expect(renderToStaticMarkup(<OverviewScreen data={withChange} range="30d" onRange={noop} />)).toMatch(/Open license flags<\/div><div class="lg-stat__value">1<\/div><div class="lg-stat__note">2 of 5 checked</);
+    const html = renderToStaticMarkup(<LicensesScreen findings={[finding]} filter="open" onFilter={noop} real checked coverage={{ checked: 2, total: 5 }} />);
+    expect(html).toContain('declared in the file header');
+    expect(html).not.toContain('100% match');
+    expect(html).toContain('2 of 5 changes have a license check.');
   });
   it('the sample keeps its numbers and its label', () => {
     expect(renderToStaticMarkup(<LicensesScreen findings={SAMPLE.findings} filter="open" onFilter={noop} />)).toContain('sample data');

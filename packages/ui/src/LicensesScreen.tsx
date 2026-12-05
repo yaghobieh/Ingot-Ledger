@@ -1,6 +1,6 @@
 import { FINDING_STATES, LICENSE_ACTION, licenseAction, type FindingState, type LicenseFinding } from '@ingot-ledger/core';
 import { Chevron, Group, Segmented, Status } from './parts';
-import { tChangeTitle, tNote, useT } from './i18n';
+import { tChangeTitle, tNote, tServerMessage, useT } from './i18n';
 
 export interface LicensesScreenProps {
   findings: LicenseFinding[];
@@ -10,14 +10,16 @@ export interface LicensesScreenProps {
   real?: boolean;
   /** False when no license check ran: an empty list then means nothing was checked, not that nothing was found. */
   checked?: boolean;
+  /** How many changes have a license check (real data). Shown when only some do. */
+  coverage?: { checked: number; total: number };
   /** Set when the plan does not include the license check ("Included from Gold."): said instead of an empty list. */
   notIncluded?: string;
 }
 
 const heading = (state: FindingState) => FINDING_STATES.find((s) => s.key === state)?.label ?? state;
 
-/** AI-written code that closely matches open-source code with a restrictive license. */
-export function LicensesScreen({ findings, filter, onFilter, real = false, checked = true, notIncluded }: LicensesScreenProps) {
+/** Files of AI-made changes that carry a restrictive license. */
+export function LicensesScreen({ findings, filter, onFilter, real = false, checked = true, coverage, notIncluded }: LicensesScreenProps) {
   const t = useT();
   const shown = findings.filter((f) => f.state === filter);
   return (
@@ -25,13 +27,13 @@ export function LicensesScreen({ findings, filter, onFilter, real = false, check
       <header className="lg-head">
         <div>
           <h1>{t('Licenses')}</h1>
-          <p>{t('AI-written code that closely matches open-source code with a restrictive license.')}</p>
+          <p>{t('Files of AI-made changes that carry a restrictive license.')}</p>
         </div>
         <Segmented label={t('State')} options={FINDING_STATES.map((s) => ({ key: s.key, label: t(s.label) }))} value={filter} onChange={onFilter} />
       </header>
       <section className="lg-section">
         <Group title={real ? t(heading(filter)) : t('{state} · sample data', { state: t(heading(filter)) })}>
-          {shown.length === 0 ? <div className="lg-empty">{notIncluded ? t('The license check is not in your plan. {note}', { note: tNote(t, notIncluded) }) : checked ? t('Nothing here.') : t('The license check has not run on these changes yet. It reads the code of a change, and the records hold no code.')}</div> : null}
+          {shown.length === 0 ? <div className="lg-empty">{notIncluded ? t('The license check is not in your plan. {note}', { note: tNote(t, notIncluded) }) : checked ? t('Nothing here.') : t('No change has a license check yet. Ingot Review runs it on the pull requests it reviews.')}</div> : null}
           {shown.map((f) => {
             const action = LICENSE_ACTION[licenseAction(f.license)];
             return (
@@ -45,7 +47,7 @@ export function LicensesScreen({ findings, filter, onFilter, real = false, check
                 </div>
                 <div className="lg-row__end">
                   <span className="lg-chip">{f.license}</span>
-                  <span className="lg-muted">{t('{n}% match', { n: f.match })}</span>
+                  <span className="lg-muted">{f.source ? tServerMessage(t, f.source) : t('{n}% match', { n: f.match })}</span>
                   {f.state === 'open' ? <Status tone={action.tone} label={t(action.label)} /> : null}
                   <Chevron />
                 </div>
@@ -53,6 +55,7 @@ export function LicensesScreen({ findings, filter, onFilter, real = false, check
             );
           })}
         </Group>
+        {coverage && coverage.checked > 0 && coverage.checked < coverage.total ? <p className="lg-note">{t('{checked} of {total} changes have a license check.', { checked: coverage.checked, total: coverage.total })}</p> : null}
         <p className="lg-note">{t('GPL and AGPL block a release. LGPL and MPL need a legal note.')}</p>
       </section>
     </>

@@ -1,3 +1,4 @@
+import { flagsNote, flagsText } from './flags';
 import { TIER_LABEL, RANGES, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { ChainWarning, Group, PagedChanges, Segmented } from './parts';
 import { useT } from './i18n';
@@ -13,10 +14,10 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
   const t = useT();
   const changes = inRange(data.changes, range);
   const s = overviewStats(changes, data.findings);
-  const stats: [string, string][] = [
+  const stats: [string, string, string?][] = [
     [t('AI changes'), String(s.changes)],
     [t('Reviewed by a person'), `${s.reviewedPct}%`],
-    [t('Open license flags'), data.licenseChecked === false ? '—' : String(s.openFlags)],
+    [t('Open license flags'), flagsText(data, s.openFlags), flagsNote(t, data)],
     [t('Full record'), `${s.fullRecordPct}%`],
   ];
   return (
@@ -34,10 +35,11 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
         </div>
       </header>
       <div className="lg-stats">
-        {stats.map(([label, value]) => (
+        {stats.map(([label, value, note]) => (
           <div className="lg-stat" key={label}>
             <div className="lg-stat__label">{label}</div>
             <div className="lg-stat__value">{value}</div>
+            {note ? <div className="lg-stat__note">{note}</div> : null}
           </div>
         ))}
       </div>

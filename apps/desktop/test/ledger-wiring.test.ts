@@ -33,7 +33,7 @@ function chain(repo: string, n: number): ChainRecord[] {
 }
 
 /** A local server with the routes and answers of ingot-server's ledger (IDEA-1418). */
-function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean; plan?: Record<string, unknown> }): Promise<{ server: Server; url: string; calls: string[] }> {
+function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; signing?: boolean; plan?: Record<string, unknown>; checks?: Record<string, unknown[]> }): Promise<{ server: Server; url: string; calls: string[] }> {
   const calls: string[] = [];
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -65,6 +65,7 @@ function fakeServer(opts: { flag: boolean; data: Record<string, ChainRecord[]>; 
       const records = rows.slice(0, limit);
       return send(200, { records, chain: { ok: true, checked: records.length }, nextAfter: rows.length > limit ? records.at(-1)!.seq : null });
     }
+    if (url.pathname === '/v1/ledger/license-checks' && opts.checks) return send(200, { checks: opts.checks[url.searchParams.get('repo') ?? ''] ?? [] });
     return send(404, { error: 'not_found' });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls })));
@@ -111,7 +112,11 @@ describe('reading the records', () => {
     expect(r.data.repos).toEqual(['acme/shop', 'acme/billing']);
     expect(r.data.changes).toHaveLength(7);
     expect(r.data.chainOk).toBe(true);
-    expect(s.calls.filter((c) => c.includes('repo=acme%2Fshop'))).toHaveLength(3); // 5 records at 2 per page
+    expect(s.calls.filter((c) => c.includes('/records') && c.includes('repo=acme%2Fshop'))).toHaveLength(3); // 5 records at 2 per page
+    // a server without license checks answers 404 on them: the records still show, and nothing claims to be checked
+    expect(r.data.licenseChecked).toBe(false);
+    expect(r.data.licenseCoverage).toEqual({ checked: 0, total: 7 });
+    expect(r.data.changes.every((c) => c.licenseCheck === 'Not checked')).toBe(true);
   });
   it('a record changed on the server shows as a broken chain', async () => {
     const records = chain('acme/shop', 3);
@@ -120,6 +125,31 @@ describe('reading the records', () => {
     const r = await api(s.url).load({ org: 'a', now: NOW });
     expect(r.source).toBe('server');
     expect(r.data.chainOk).toBe(false);
+  });
+  const check = (changeId: string, findings: { path: string; license: string; state?: string }[]) => ({ changeId, checkedAt: '2026-12-05T10:00:00Z', findings: findings.map((f) => ({ match: 100, source: 'declared in the file header', state: 'open', ...f })) });
+  it('license checks of the server become findings and per-change results; partial coverage is not "all checked"', async () => {
+    s = await fakeServer({ flag: true, data: { 'acme/shop': chain('acme/shop', 3) }, checks: { 'acme/shop': [check('chg-1', [{ path: 'src/a.ts', license: 'GPL-3.0-only' }]), check('chg-2', [])] } });
+    const r = await api(s.url).load({ org: 'a', now: NOW });
+    expect(r.data.licenseCoverage).toEqual({ checked: 2, total: 3 });
+    expect(r.data.licenseChecked).toBe(false);
+    expect(r.data.findings).toMatchObject([{ path: 'src/a.ts', license: 'GPL-3.0-only', state: 'open', source: 'declared in the file header', repo: 'acme/shop' }]);
+    const byTitle = Object.fromEntries(r.data.changes.map((c) => [c.title, c.licenseCheck]));
+    expect(Object.values(byTitle).sort()).toEqual(['Checked, findings open', 'Checked, no restrictive license declared', 'Not checked']);
+    // the finding links to the change it belongs to
+    expect(r.data.changes.some((c) => c.id === r.data.findings[0]!.changeId)).toBe(true);
+  });
+  it('every change checked: a real count, and a finding a person handled is not open', async () => {
+    s = await fakeServer({ flag: true, data: { 'acme/shop': chain('acme/shop', 2) }, checks: { 'acme/shop': [check('chg-1', [{ path: 'a.ts', license: 'MPL-2.0', state: 'accepted' }]), check('chg-2', [])] } });
+    const r = await api(s.url).load({ org: 'a', now: NOW });
+    expect(r.data.licenseChecked).toBe(true);
+    expect(r.data.findings.filter((f) => f.state === 'open')).toEqual([]);
+    expect(r.data.changes.map((c) => c.licenseCheck).sort()).toEqual(['Checked, all findings handled', 'Checked, no restrictive license declared']);
+  });
+  it('a license check answer that cannot be read leaves the changes "Not checked", the records are unaffected', async () => {
+    s = await fakeServer({ flag: true, data: { 'acme/shop': chain('acme/shop', 2) }, checks: { 'acme/shop': [{ nope: 1 }, null as never] } });
+    const r = await api(s.url).load({ org: 'a', now: NOW });
+    expect(r.source).toBe('server');
+    expect(r.data.licenseCoverage).toEqual({ checked: 0, total: 2 });
   });
   it('flag on but no records yet is an empty, real state', async () => {
     s = await fakeServer({ flag: true, data: {} });
@@ -138,6 +168,20 @@ describe('exports', () => {
   const dialogs = (locks: string[] | undefined, folder: string | undefined): Dialogs => ({ pickLockfiles: async () => locks, pickFolder: async () => folder });
   const deps = (records: ChainRecord[], d: Dialogs, keyDir: string, sample = false) => ({ dialogs: d, api: { records: async () => records }, signer: serverSigner({ sign: async (_repo: string, body: ReportBody) => serverSignature(body) }), now: () => NOW, isSample: () => sample });
 
+  it('the report counts open flags only when every change was checked, otherwise null', async () => {
+    const records = chain('acme/shop', 2);
+    const run = async (checks: { changeId: string; findings: { path: string; license: string; match: number; source: string; state: string }[] }[] | undefined) => {
+      const out = tmp();
+      const d = { ...deps(records, dialogs(undefined, out), tmp()), api: { records: async () => records, licenseChecks: async () => checks } };
+      expect((await runExportReport({ repo: 'acme/shop', includeSbom: false }, d)).ok).toBe(true);
+      return (JSON.parse(readFileSync(join(out, 'acme-shop-report-2026-12-05.json'), 'utf8')) as SignedReport).body.counts.openLicenseFlags;
+    };
+    const f = { path: 'a.ts', license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state: 'open' };
+    expect(await run(undefined)).toBeNull();
+    expect(await run([{ changeId: 'chg-1', findings: [f] }])).toBeNull(); // one of two checked
+    expect(await run([{ changeId: 'chg-1', findings: [f] }, { changeId: 'chg-2', findings: [] }])).toBe(1);
+    expect(await run([{ changeId: 'chg-1', findings: [] }, { changeId: 'chg-2', findings: [] }])).toBe(0);
+  });
   it('signed report with the SBOM: files written, report verifies against the records, digests match', async () => {
     const work = tmp(); const out = tmp(); const records = chain('acme/shop', 3);
     const r = await runExportReport({ repo: 'acme/shop', includeSbom: true }, deps(records, dialogs([lock(work)], out), work));

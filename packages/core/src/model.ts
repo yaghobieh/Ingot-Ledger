@@ -53,6 +53,8 @@ export interface LicenseFinding {
   license: string;
   /** Share of the snippet that matches the open-source code, 0 to 100. */
   match: number;
+  /** Why it was flagged, for findings of the account ("declared in the file header"). When set, the screens show it instead of a match percentage. */
+  source?: string;
   state: FindingState;
 }
 
@@ -85,8 +87,10 @@ export interface LedgerData {
   repos?: string[];
   /** The report scope of each repository (real data only). */
   reports?: Record<string, ReportScope>;
-  /** False when no license check ran over these changes: the screens show "—" instead of "0 flags". Absent means checked (the sample). */
+  /** False unless the license check ran over EVERY change: the screens then show "—" (or the count with how many were checked) instead of "0 flags". Absent means checked (the sample). */
   licenseChecked?: boolean;
+  /** How many changes have a license check (real data only). */
+  licenseCoverage?: { checked: number; total: number };
   /** The hash chain of the repo checks out. */
   chainOk: boolean;
   /** The repositories whose hash chain does not check out (set only when there are some), so the screens can name them. */

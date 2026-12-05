@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { buildLedgerData, exportSbom, needsPlan, reportPdf, readLockfile, unlicensed, type LedgerEntitlementsInfo, type LedgerFeature, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
+import { buildLedgerData, exportSbom, needsPlan, reportPdf, readLockfile, unlicensed, type LedgerEntitlementsInfo, type LedgerFeature, type SbomComponent, type ServerLicenseCheck, type SbomFormat } from '@ingot-ledger/core';
 import { assembleSignedReport, fileDigest, reportBody, signReport, verifyChain, verifyReport, type ChainRecord, type ReportBody, type SignedReport } from '@ingot-ledger/core/report';
 import type { ExportReportRequest, ExportResult } from '../shared/ipc';
 
@@ -76,6 +76,8 @@ export interface Dialogs {
 
 export interface RecordSource {
   records(repo: string): Promise<ChainRecord[]>;
+  /** The license checks of a repo's changes; undefined when there are none to give (the report then says null, not 0). */
+  licenseChecks?(repo: string): Promise<ServerLicenseCheck[] | undefined>;
 }
 
 export interface ExportDeps {
@@ -185,7 +187,8 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
     if (!dir) return { ok: false, reason: 'cancelled' };
 
     const sboms = req.includeSbom ? await sbomFiles(req.repo, 'unreleased', comps, deps) : [];
-    const view = buildLedgerData({ org: '', now: deps.now(), repos: [{ repo: req.repo, records, chainOk: true }] });
+    const licenseChecks = await deps.api.licenseChecks?.(req.repo).catch(() => undefined);
+    const view = buildLedgerData({ org: '', now: deps.now(), repos: [{ repo: req.repo, records, chainOk: true, ...(licenseChecks ? { licenseChecks } : {}) }] });
     const day = (t: number) => new Date(t).toISOString().slice(0, 10);
     const signed = await deps.signer.sign(
       req.repo,
@@ -195,8 +198,8 @@ export async function runExportReport(req: ExportReportRequest, deps: ExportDeps
         release: 'unreleased',
         period: view.report.period,
         createdAt: new Date(deps.now()).toISOString(),
-        // Records carry no code, so the license check did not run: say null, not 0.
-        counts: { changes: view.changes.length, reviewed: view.changes.filter((c) => c.reviewed).length, openLicenseFlags: null, components: new Set(comps.map((c) => `${c.name}@${c.version}`)).size, unlicensed: unlicensed(comps), ...(view.unmarkedReviews ? { unmarkedReviews: view.unmarkedReviews } : {}) },
+        // A flag count only when the license check ran over every change: null says "not checked", never "0 flags" for changes nobody checked.
+        counts: { changes: view.changes.length, reviewed: view.changes.filter((c) => c.reviewed).length, openLicenseFlags: view.licenseChecked ? view.findings.filter((f) => f.state === 'open').length : null, components: new Set(comps.map((c) => `${c.name}@${c.version}`)).size, unlicensed: unlicensed(comps), ...(view.unmarkedReviews ? { unmarkedReviews: view.unmarkedReviews } : {}) },
         files: sboms.map((f) => fileDigest(f.name, f.text)),
       },
       records,
