@@ -1,3 +1,4 @@
+import type { LedgerEntitlementsInfo } from '@ingot-ledger/core';
 import type { ExportResult, LoadResult } from '../shared/ipc';
 import { runExportReport, runExportSbom, type Dialogs, type ReportSigner } from './exports';
 import type { LedgerHandlers } from './ipc';
@@ -25,11 +26,13 @@ export interface LedgerMainDeps {
 export function createLedgerHandlers(deps: LedgerMainDeps): LedgerHandlers {
   const now = deps.now ?? Date.now;
   let last: LoadResult['source'] = 'sample';
-  const common = () => ({ dialogs: deps.dialogs, api: deps.api, signer: deps.signer, now, isSample: () => last === 'sample' });
+  let plan: LedgerEntitlementsInfo | undefined;
+  const common = () => ({ dialogs: deps.dialogs, api: deps.api, signer: deps.signer, now, isSample: () => last === 'sample', entitlements: () => plan });
   return {
     async load() {
       const result = await deps.api.load({ org: orgLabel(await deps.account()), now: now(), signedBy: deps.signer.kind === 'own_key' ? 'your own key' : 'the Ingot account service' });
       last = result.source;
+      plan = result.data.entitlements;
       return result;
     },
     exportSbom: (repo): Promise<ExportResult> => runExportSbom(repo, common()),

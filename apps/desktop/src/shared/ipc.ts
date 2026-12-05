@@ -21,11 +21,11 @@ export interface AuthState {
 /** Where the data on screen comes from. `sample` always carries the reason, so the app can say why. */
 export type LoadResult =
   | { source: 'server'; data: LedgerData }
-  | { source: 'sample'; data: LedgerData; reason: 'signed_out' | 'flag_off' | 'unreachable' | 'error' };
+  | { source: 'sample'; data: LedgerData; reason: 'signed_out' | 'flag_off' | 'plan' | 'unreachable' | 'error' };
 
 export type ExportResult =
   | { ok: true; files: string[] }
-  | { ok: false; reason: 'cancelled' | 'sample' | 'no_records' | 'chain_broken' | 'error'; message?: string };
+  | { ok: false; reason: 'cancelled' | 'sample' | 'plan' | 'no_records' | 'chain_broken' | 'error'; message?: string };
 
 export interface ExportReportRequest {
   repo: string;

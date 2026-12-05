@@ -1,4 +1,4 @@
-import { inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
+import { includes, inRange, needsPlan, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { Logo } from './Logo';
 import { FactRow, Group } from './parts';
 
@@ -39,6 +39,8 @@ export interface ReportsScreenProps {
 export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, onExport, exporting }: ReportsScreenProps) {
   const r = data.report;
   const canExport = Boolean(onExport) && !data.sample && !exporting?.busy && (data.repos?.length ?? 0) > 0;
+  const plan = data.entitlements;
+  const can = (feature: 'signedReport' | 'pdf' | 'sbom') => canExport && includes(plan, feature);
   const s = overviewStats(inRange(data.changes, range), data.findings);
   const cells: [string, string, boolean][] = [
     ['AI changes', String(s.changes), include.records],
@@ -88,17 +90,22 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
             ))}
           </Group>
           <div className="lg-actions">
-            <button type="button" className="lg-button" disabled={!canExport} onClick={() => onExport?.('pdf')} title={canExport ? 'The PDF and the signed JSON it repeats' : undefined}>
+            <button type="button" className="lg-button" disabled={!can('pdf')} onClick={() => onExport?.('pdf')} title={needsPlan(plan, 'pdf') ?? (canExport ? 'The PDF and the signed JSON it repeats' : undefined)}>
               Download PDF
             </button>
-            <button type="button" className="lg-button lg-button--quiet" disabled={!canExport} onClick={() => onExport?.('report')}>
+            <button type="button" className="lg-button lg-button--quiet" disabled={!can('signedReport')} onClick={() => onExport?.('report')} title={needsPlan(plan, 'signedReport')}>
               {exporting?.busy ? 'Working…' : 'Signed report'}
             </button>
-            <button type="button" className="lg-button lg-button--quiet" disabled={!canExport} onClick={() => onExport?.('sbom')}>
+            <button type="button" className="lg-button lg-button--quiet" disabled={!can('sbom')} onClick={() => onExport?.('sbom')} title={needsPlan(plan, 'sbom')}>
               SBOM
             </button>
           </div>
           {data.sample ? <p className="lg-note">Downloads need real records. This is a preview with sample data.</p> : null}
+          {!data.sample && plan && !(plan.signedReport && plan.pdf) ? (
+            <p className="lg-note">
+              {plan.label} includes the SBOM{plan.signedReport ? '' : ', not signed reports or the PDF'}. {needsPlan(plan, 'signedReport') ?? needsPlan(plan, 'pdf') ?? ''}
+            </p>
+          ) : null}
           {!data.sample ? (
             <p className="lg-note">
               {r.signedBy === 'your own key'

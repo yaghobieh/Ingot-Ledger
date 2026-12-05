@@ -65,7 +65,18 @@ export interface ReportScope {
   components: number;
 }
 
+/** What the account's plan gets from Ledger (IDEA-1450), as ingot-server answers it. Bronze is `preview`, Silver `lite`, Gold `full`, Platinum `team`. */
+export type LedgerTier = 'preview' | 'lite' | 'full' | 'team' | 'enterprise';
+export type LedgerFeature = 'record' | 'sbom' | 'licenseCheck' | 'signedReport' | 'pdf' | 'teamChain' | 'adminView' | 'ownKey' | 'auditExport';
+export interface LedgerEntitlementsInfo extends Record<LedgerFeature, boolean> {
+  tier: LedgerTier;
+  /** The plan's name: Bronze, Silver, Gold, Platinum or Enterprise. */
+  label: string;
+}
+
 export interface LedgerData {
+  /** What the plan includes (real accounts only). Absent: the screens do not limit anything (the sample, older servers). */
+  entitlements?: LedgerEntitlementsInfo;
   /** The data is the built-in sample, not records of the account. The screens say so. */
   sample?: boolean;
   org: string;

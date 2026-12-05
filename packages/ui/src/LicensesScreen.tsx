@@ -9,12 +9,14 @@ export interface LicensesScreenProps {
   real?: boolean;
   /** False when no license check ran: an empty list then means nothing was checked, not that nothing was found. */
   checked?: boolean;
+  /** Set when the plan does not include the license check ("Included from Gold."): said instead of an empty list. */
+  notIncluded?: string;
 }
 
 const heading = (state: FindingState) => FINDING_STATES.find((s) => s.key === state)?.label ?? state;
 
 /** AI-written code that closely matches open-source code with a restrictive license. */
-export function LicensesScreen({ findings, filter, onFilter, real = false, checked = true }: LicensesScreenProps) {
+export function LicensesScreen({ findings, filter, onFilter, real = false, checked = true, notIncluded }: LicensesScreenProps) {
   const shown = findings.filter((f) => f.state === filter);
   return (
     <>
@@ -27,7 +29,7 @@ export function LicensesScreen({ findings, filter, onFilter, real = false, check
       </header>
       <section className="lg-section">
         <Group title={real ? heading(filter) : `${heading(filter)} · sample data`}>
-          {shown.length === 0 ? <div className="lg-empty">{checked ? 'Nothing here.' : 'The license check has not run on these changes yet. It reads the code of a change, and the records hold no code.'}</div> : null}
+          {shown.length === 0 ? <div className="lg-empty">{notIncluded ? `The license check is not in your plan. ${notIncluded}` : checked ? 'Nothing here.' : 'The license check has not run on these changes yet. It reads the code of a change, and the records hold no code.'}</div> : null}
           {shown.map((f) => {
             const action = LICENSE_ACTION[licenseAction(f.license)];
             return (
