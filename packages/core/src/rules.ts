@@ -56,5 +56,15 @@ export function overviewStats(changes: readonly LedgerChange[], findings: readon
   };
 }
 
+/** The changes that match what a person typed: every word must appear in the title, repository, model, agent, source, people or commit (not case sensitive). Nothing typed shows all. */
+export function searchChanges(changes: readonly LedgerChange[], query: string): LedgerChange[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...changes];
+  return changes.filter((c) => {
+    const text = [c.title, c.repo, c.pr !== undefined ? `#${c.pr}` : '', c.model, c.agent, c.source, c.askedBy, c.commit, ...c.approvals.map((a) => a.who)].filter(Boolean).join(' ').toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
 /** "acme/shop · #412 · Blaze · IDE agent": the grey line under a change. */
 export const changeMeta = (c: LedgerChange): string => [c.repo, c.pr !== undefined ? `#${c.pr}` : undefined, c.model, c.source].filter(Boolean).join(' · ');
