@@ -5,3 +5,4 @@ export * from './model.js';
 export * from './rules.js';
 export { SAMPLE } from './sample.js';
 export * from './license.js';
+export * from './sbom.js';
