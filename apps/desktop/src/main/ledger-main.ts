@@ -47,6 +47,11 @@ export function createLedgerHandlers(deps: LedgerMainDeps): LedgerHandlers {
     },
     exportSbom: (repo): Promise<ExportResult> => remember(runExportSbom(repo, common())),
     exportReport: (request): Promise<ExportResult> => remember(runExportReport(request, common())),
+    async setFindingState(decision) {
+      // Only on real data: the sample has no findings of the account to decide on.
+      if (last === 'sample') return { ok: false, reason: 'sample' };
+      return deps.api.setFindingState(decision);
+    },
     async showExported() {
       const file = exported[exported.length - 1];
       if (!file || !deps.reveal) return false;

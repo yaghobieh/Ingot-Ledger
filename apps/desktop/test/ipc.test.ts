@@ -51,6 +51,20 @@ describe('IPC', () => {
     expect(ledger.exportReport).toHaveBeenCalledOnce();
   });
 
+  it('checks a finding decision before it runs (IDEA-1492)', async () => {
+    const setFindingState = vi.fn(async () => ({ ok: true, changed: true }));
+    const h2 = new Map<string, (event: unknown, ...a: unknown[]) => unknown>();
+    registerIpc({ handle: (c, l) => void h2.set(c, l as never) }, { session: session as never, ledger: { ...ledger, setFindingState } as never, isTrusted: (url) => url === 'file:///app/index.html' });
+    const call = (arg: unknown) => h2.get(IPC.setFindingState)!(app, arg) as Promise<unknown>;
+    const ok = { repo: 'acme/shop', changeId: 'pr-acme/shop#7', path: 'a.ts', state: 'accepted', note: 'LEGAL-42' };
+    await call({ ...ok, extra: 'ignored' });
+    expect(setFindingState).toHaveBeenCalledWith(ok);
+    await call({ ...ok, state: 'open', note: '' });
+    for (const bad of [null, {}, { ...ok, state: 'done' }, { ...ok, repo: '' }, { ...ok, path: 5 }, { ...ok, note: 'x'.repeat(501) }, { ...ok, note: undefined }, { ...ok, changeId: 'x'.repeat(301) }]) await expect(call(bad)).rejects.toThrow(/Invalid/);
+    expect(setFindingState).toHaveBeenCalledTimes(2);
+    expect(() => h2.get(IPC.setFindingState)!({ senderFrame: { url: 'https://evil.example/' } }, ok)).toThrow(/untrusted frame/);
+  });
+
   it('refuses the export calls from any other frame', () => {
     expect(() => handlers.get(IPC.exportReport)!({ senderFrame: { url: 'https://evil.example/' } })).toThrow(/untrusted frame/);
     expect(() => handlers.get(IPC.dataLoad)!({ senderFrame: null })).toThrow(/untrusted frame/);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportMessage, reportRequest } from '../src/renderer/useLedgerData';
+import { FINDING_REASON, decideFinding, exportMessage, reportRequest } from '../src/renderer/useLedgerData';
 
 describe('what an export says', () => {
   it('names the files saved', () => {
@@ -20,5 +20,30 @@ describe('the report request', () => {
   it('the PDF button asks for the PDF next to the signed report; the report button does not', () => {
     expect(reportRequest('pdf', 'acme/shop', false)).toEqual({ repo: 'acme/shop', includeSbom: false, pdf: true });
     expect(reportRequest('report', 'acme/shop', true)).toEqual({ repo: 'acme/shop', includeSbom: true });
+  });
+});
+
+describe('deciding on a finding (IDEA-1492)', () => {
+  const finding = { id: 'f', title: 't', repo: 'acme/shop', path: 'a.ts', changeId: 'acme-shop-1', checkId: 'pr-acme/shop#7', license: 'GPL-3.0-only', match: 100, state: 'open' as const };
+  const bridge = (result: unknown) => {
+    const calls: unknown[] = [];
+    return { calls, bridge: { data: { setFindingState: async (d: unknown) => { calls.push(d); if (result instanceof Error) throw result; return result; } } } as never };
+  };
+  it('sends the server\'s change id, not the screen\'s, and reloads only when something changed', async () => {
+    const a = bridge({ ok: true, changed: true });
+    expect(await decideFinding(a.bridge, finding, 'accepted', 'LEGAL-42')).toEqual({ outcome: { ok: true }, reloaded: true });
+    expect(a.calls).toEqual([{ repo: 'acme/shop', changeId: 'pr-acme/shop#7', path: 'a.ts', state: 'accepted', note: 'LEGAL-42' }]);
+    expect((await decideFinding(bridge({ ok: true, changed: false }).bridge, finding, 'accepted', 'x')).reloaded).toBe(false);
+  });
+  it('says why a decision was refused, in the words of the message table', async () => {
+    for (const reason of Object.keys(FINDING_REASON) as (keyof typeof FINDING_REASON)[]) {
+      const r = await decideFinding(bridge({ ok: false, reason }).bridge, finding, 'rewritten', '');
+      expect(r).toEqual({ outcome: { ok: false, message: FINDING_REASON[reason] }, reloaded: false });
+    }
+  });
+  it('a failing bridge or a finding without a server id is an error, never a silent success', async () => {
+    expect((await decideFinding(bridge(new Error('ipc')).bridge, finding, 'open', '')).outcome).toEqual({ ok: false, message: FINDING_REASON.error });
+    const { checkId: _omit, ...noId } = finding;
+    expect((await decideFinding(bridge({ ok: true, changed: true }).bridge, noId, 'open', '')).outcome.ok).toBe(false);
   });
 });

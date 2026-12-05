@@ -344,3 +344,25 @@ describe('a change shows its own license findings (IDEA-1488)', () => {
     expect(renderToStaticMarkup(<ChangeScreen change={change} />)).not.toContain('License findings');
   });
 });
+
+describe('deciding on a finding (IDEA-1492)', () => {
+  const change = SAMPLE.changes[0]!;
+  const f = (state: 'open' | 'accepted' | 'rewritten', over: Record<string, unknown> = {}) => ({ id: state, title: change.title, repo: change.repo, path: `src/${state}.ts`, changeId: change.id, license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state, ...over });
+  const decide = async () => ({ ok: true as const });
+  const html = (findings: ReturnType<typeof f>[], withDecide = true) => renderToStaticMarkup(<ChangeScreen change={change} findings={findings} {...(withDecide ? { onDecide: decide } : {})} />);
+  it('offers only what makes sense for the state: open can be accepted or rewritten, the others can be reopened', () => {
+    const buttons = (state: 'open' | 'accepted' | 'rewritten') => [...html([f(state)]).matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
+    expect(buttons('open')).toEqual(['Accept…', 'Mark rewritten…']);
+    expect(buttons('accepted')).toEqual(['Reopen', 'Mark rewritten…']);
+    expect(buttons('rewritten')).toEqual(['Reopen', 'Accept…']);
+  });
+  it('without a decider there are no buttons (the sample, a plan without the check), but the decision is still shown', () => {
+    const h = html([f('accepted', { decidedBy: 'lee@acme.com', decidedAt: '2026-12-05T11:00:00Z', note: 'LEGAL-42' })], false);
+    expect(h).not.toContain('<button');
+    expect(h).toContain('Accepted by lee@acme.com on');
+    expect(h).toContain('LEGAL-42');
+  });
+  it('an open finding shows no decision line', () => {
+    expect(html([f('open', { decidedBy: 'lee@acme.com' })], false)).not.toContain('by lee@acme.com');
+  });
+});

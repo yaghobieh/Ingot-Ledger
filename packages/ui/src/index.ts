@@ -5,6 +5,7 @@ export { Shell, NAV, type LoadNotice, type NavKey, type ShellProps } from './She
 export { PAGE_SIZE } from './parts';
 export { OverviewScreen, type OverviewScreenProps } from './OverviewScreen';
 export { ChangeScreen } from './ChangeScreen';
+export { DecisionLine, FindingActions, type FindingDecider, type FindingOutcome } from './FindingActions';
 export { ChangeMissing } from './ChangeMissing';
 export { ChangesScreen } from './ChangesScreen';
 export { LicensesScreen, type LicensesScreenProps } from './LicensesScreen';
