@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useState } from 'react';
+import { SAMPLE, type LedgerData } from '@ingot-ledger/core';
+import type { ExportKind, ExportStatus } from '@ingot-ledger/ui';
+import type { ExportResult, LedgerBridge, LoadResult } from '../shared/ipc';
+
+export interface UseLedgerData {
+  data: LedgerData;
+  /** Where it comes from. `sample` until the account's records were read. */
+  source: LoadResult['source'];
+  repo: string | undefined;
+  setRepo: (repo: string) => void;
+  exporting: ExportStatus;
+  runExport: (kind: ExportKind, includeSbom: boolean) => void;
+}
+
+const REASON: Record<Extract<ExportResult, { ok: false }>['reason'], string> = {
+  cancelled: '',
+  sample: 'Downloads need real records. Sign in with an account that has Ledger turned on.',
+  no_records: 'This repository has no records yet.',
+  chain_broken: 'The record chain is broken, so no report was signed.',
+  error: 'The files could not be written.',
+};
+
+/** What a finished export says. Cancelling says nothing. */
+export const exportMessage = (r: ExportResult): ExportStatus => {
+  if (r.ok) return { busy: false, message: r.files.length === 1 ? `Saved ${r.files[0]}` : `Saved ${r.files.length} files: ${r.files.join(', ')}` };
+  if (r.reason === 'cancelled') return { busy: false };
+  return { busy: false, error: true, message: r.message ?? REASON[r.reason] };
+};
+
+/**
+ * The data on screen. The sample first, then the records of the account when the server has Ledger turned on for it
+ * (the main process falls back to the sample on a 404 and says why). Reloads when the sign-in changes.
+ */
+export function useLedgerData(bridge: LedgerBridge, signedInAs: string | undefined): UseLedgerData {
+  const [result, setResult] = useState<LoadResult>({ source: 'sample', data: SAMPLE, reason: 'signed_out' });
+  const [repo, setRepo] = useState<string | undefined>();
+  const [exporting, setExporting] = useState<ExportStatus>({ busy: false });
+
+  useEffect(() => {
+    let live = true;
+    bridge.data.load().then(
+      (r) => live && setResult(r),
+      () => live && setResult({ source: 'sample', data: SAMPLE, reason: 'error' }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [bridge, signedInAs]);
+
+  const repos = result.data.repos ?? [];
+  const current = repo && repos.includes(repo) ? repo : repos[0];
+
+  const runExport = useCallback(
+    (kind: ExportKind, includeSbom: boolean) => {
+      if (!current) return;
+      setExporting({ busy: true });
+      const done = (r: ExportResult) => setExporting(exportMessage(r));
+      const failed = () => setExporting({ busy: false, error: true, message: REASON.error });
+      (kind === 'sbom' ? bridge.data.exportSbom(current) : bridge.data.exportReport({ repo: current, includeSbom })).then(done, failed);
+    },
+    [bridge, current],
+  );
+
+  return { data: result.data, source: result.source, repo: current, setRepo, exporting, runExport };
+}

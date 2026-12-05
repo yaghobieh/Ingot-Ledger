@@ -63,3 +63,26 @@ describe('buildLedgerData', () => {
     expect(d.report.period).toBe('No records yet');
   });
 });
+
+import { viewFor } from '../src/ledger-data.js';
+import { SAMPLE } from '../src/sample.js';
+describe('per repository', () => {
+  const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', chainOk: true, records: [rec({ seq: 1 }), rec({ seq: 2 })] }, { repo: 'acme/billing', chainOk: true, records: [rec({ seq: 1, repo: 'acme/billing', ts: '2026-11-01T00:00:00Z' })] }] });
+  it('every repository has its own report scope, and the license check is marked as not run', () => {
+    expect(Object.keys(d.reports ?? {})).toEqual(['acme/shop', 'acme/billing']);
+    expect(d.reports?.['acme/billing']).toMatchObject({ repo: 'acme/billing', period: '2026-11-01 to 2026-11-01' });
+    expect(d.reports?.['acme/shop']?.integrity).toBe(`${rec({ seq: 2 }).hash.slice(0, 4)}…${rec({ seq: 2 }).hash.slice(-4)}`);
+    expect(d.report.repo).toBe('2 repositories');
+    expect(d.licenseChecked).toBe(false);
+  });
+  it('viewFor keeps only that repository and its report', () => {
+    const v = viewFor(d, 'acme/billing');
+    expect(v.changes.map((c) => c.repo)).toEqual(['acme/billing']);
+    expect(v.report.repo).toBe('acme/billing');
+  });
+  it('viewFor leaves the sample and unknown repositories alone', () => {
+    expect(viewFor(SAMPLE, 'acme/shop')).toBe(SAMPLE);
+    expect(viewFor(d, undefined)).toBe(d);
+    expect(viewFor(d, 'nope/none')).toBe(d);
+  });
+});

@@ -72,3 +72,52 @@ describe('ReportsScreen', () => {
     expect(html().match(/<button[^>]*disabled/g)).toHaveLength(3);
   });
 });
+
+describe('Reports downloads', () => {
+  const real = { ...SAMPLE, sample: undefined, repos: ['acme/shop', 'acme/billing'] };
+  const buttons = (html: string) => [...html.matchAll(/<button[^>]*?(disabled)?[^>]*>([^<]*)<\/button>/g)].map((m) => [m[2], /disabled/.test(m[0])] as const);
+  const html = (props: Partial<Parameters<typeof ReportsScreen>[0]>) => renderToStaticMarkup(<ReportsScreen data={SAMPLE} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} {...props} />);
+
+  it('sample data: every download is off and the note says why', () => {
+    const h = html({ onExport: noop });
+    expect(buttons(h)).toEqual([['Download PDF', true], ['Signed report', true], ['SBOM', true]]);
+    expect(h).toContain('Downloads need real records');
+  });
+  it('real records: the signed report and the SBOM are on, the PDF stays off, and the note says what the signature means', () => {
+    const h = html({ data: real, onExport: noop });
+    expect(buttons(h)).toEqual([['Download PDF', true], ['Signed report', false], ['SBOM', false]]);
+    expect(h).toContain('kept on this computer');
+    expect(h).not.toContain('sample data');
+  });
+  it('no handler, or an export running, turns them off; the result is announced', () => {
+    expect(buttons(html({ data: real }))[1]).toEqual(['Signed report', true]);
+    expect(buttons(html({ data: real, onExport: noop, exporting: { busy: true } }))[1]).toEqual(['Working…', true]);
+    expect(html({ data: real, onExport: noop, exporting: { busy: false, error: true, message: 'The record chain is broken' } })).toContain('role="alert"');
+    expect(html({ data: real, onExport: noop, exporting: { busy: false, message: 'Saved 2 files' } })).toContain('role="status"');
+  });
+  it('several repositories give a picker; one does not', () => {
+    expect(html({ data: real, onExport: noop, onRepo: noop, repo: 'acme/billing' })).toMatch(/<select[^>]*aria-label="Repository"/);
+    expect(html({ data: { ...real, repos: ['acme/shop'] }, onExport: noop, onRepo: noop })).not.toContain('<select');
+  });
+  it('real data does not call itself sample data on the overview', () => {
+    expect(renderToStaticMarkup(<OverviewScreen data={SAMPLE} range="30d" onRange={noop} />)).toContain('sample data');
+    expect(renderToStaticMarkup(<OverviewScreen data={{ ...SAMPLE, sample: undefined }} range="30d" onRange={noop} />)).not.toContain('sample data');
+  });
+});
+
+describe('real data that was not license-checked', () => {
+  const real = { ...SAMPLE, sample: undefined, licenseChecked: false, findings: [], report: { ...SAMPLE.report, components: 0 } };
+  it('shows a dash, not zero flags, and says nothing was checked', () => {
+    expect(renderToStaticMarkup(<OverviewScreen data={real} range="30d" onRange={noop} />)).toMatch(/Open license flags<\/div><div class="lg-stat__value">—</);
+    const reports = renderToStaticMarkup(<ReportsScreen data={real} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} />);
+    expect(reports).toMatch(/License flags\s*<div class="lg-paper__num">—</);
+    expect(reports).toMatch(/Components\s*<div class="lg-paper__num">—</);
+    const licenses = renderToStaticMarkup(<LicensesScreen findings={[]} filter="open" onFilter={noop} real checked={false} />);
+    expect(licenses).toContain('has not run on these changes yet');
+    expect(licenses).not.toContain('sample data');
+  });
+  it('the sample keeps its numbers and its label', () => {
+    expect(renderToStaticMarkup(<LicensesScreen findings={SAMPLE.findings} filter="open" onFilter={noop} />)).toContain('sample data');
+    expect(renderToStaticMarkup(<ReportsScreen data={SAMPLE} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} />)).toContain('214');
+  });
+});

@@ -69,6 +69,12 @@ export interface LedgerData {
   /** The data is the built-in sample, not records of the account. The screens say so. */
   sample?: boolean;
   org: string;
+  /** The repositories the records belong to (real data only). */
+  repos?: string[];
+  /** The report scope of each repository (real data only). */
+  reports?: Record<string, ReportScope>;
+  /** False when no license check ran over these changes: the screens show "—" instead of "0 flags". Absent means checked (the sample). */
+  licenseChecked?: boolean;
   /** The hash chain of the repo checks out. */
   chainOk: boolean;
   changes: LedgerChange[];

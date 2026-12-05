@@ -1,0 +1,153 @@
+import { randomUUID } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { open, readFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { buildLedgerData, exportSbom, readLockfile, unlicensed, type SbomComponent, type SbomFormat } from '@ingot-ledger/core';
+import { fileDigest, generateSigningKey, signReport, verifyChain, verifyReport, type ChainRecord } from '@ingot-ledger/core/report';
+import type { ExportReportRequest, ExportResult } from '../shared/ipc';
+
+/**
+ * The local signing key (interim, IDEA-1422). One key per install, kept as a file in the app's own folder, readable by this OS user only.
+ * It is not the OS secret store. Where the real signing key lives is a decision for John; until then a report says it was signed with a local key.
+ */
+export class SigningKeyStore {
+  constructor(private readonly file: string) {}
+
+  /** The private key (PEM), created on first use. Never logged. */
+  private(): string {
+    if (existsSync(this.file)) return readFileSync(this.file, 'utf8');
+    mkdirSync(dirname(this.file), { recursive: true });
+    const { privateKey } = generateSigningKey();
+    writeFileSync(this.file, privateKey, { mode: 0o600 });
+    chmodSync(this.file, 0o600);
+    return privateKey;
+  }
+}
+
+export interface Dialogs {
+  /** Lock files for the SBOM; undefined when the person cancels. */
+  pickLockfiles(): Promise<string[] | undefined>;
+  /** The folder the files go to; undefined when the person cancels. */
+  pickFolder(): Promise<string | undefined>;
+}
+
+export interface RecordSource {
+  records(repo: string): Promise<ChainRecord[]>;
+}
+
+export interface ExportDeps {
+  dialogs: Dialogs;
+  api: RecordSource;
+  keys: SigningKeyStore;
+  now: () => number;
+  /** True when the screens show the sample: nothing real to export. */
+  isSample: () => boolean;
+}
+
+const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ledger';
+const err = (message: string): ExportResult => ({ ok: false, reason: 'error', message });
+
+/** Writes a new file; never overwrites an existing one (a numbered name is used instead). Returns the path written. */
+async function writeNew(dir: string, name: string, text: string): Promise<string> {
+  const dot = name.lastIndexOf('.');
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : '';
+  for (let n = 0; n < 100; n++) {
+    const path = join(dir, n === 0 ? name : `${stem}-${n + 1}${ext}`);
+    try {
+      const handle = await open(path, 'wx');
+      try {
+        await handle.writeFile(text);
+      } finally {
+        await handle.close();
+      }
+      return path;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+  }
+  throw new Error(`Too many files named ${name} in ${dir}.`);
+}
+
+async function components(paths: readonly string[]): Promise<SbomComponent[]> {
+  const out: SbomComponent[] = [];
+  for (const p of paths) out.push(...readLockfile(basename(p), await readFile(p, 'utf8')));
+  return out;
+}
+
+const SBOM_FILES: { format: SbomFormat; suffix: string }[] = [
+  { format: 'cyclonedx', suffix: 'sbom.cdx.json' },
+  { format: 'spdx', suffix: 'sbom.spdx.json' },
+];
+
+async function sbomFiles(repo: string, release: string, comps: SbomComponent[], deps: ExportDeps): Promise<{ name: string; text: string }[]> {
+  const input = { repo, release, createdAt: new Date(deps.now()).toISOString(), id: randomUUID(), components: comps };
+  return SBOM_FILES.map((f) => ({ name: `${slug(repo)}-${f.suffix}`, text: exportSbom(f.format, input) }));
+}
+
+/** Download the SBOM (CycloneDX and SPDX) for the packages of the chosen lock files. */
+export async function runExportSbom(repo: string, deps: ExportDeps): Promise<ExportResult> {
+  if (deps.isSample()) return { ok: false, reason: 'sample', message: 'Sign in with an account that has Ledger turned on to export real data.' };
+  try {
+    const locks = await deps.dialogs.pickLockfiles();
+    if (!locks?.length) return { ok: false, reason: 'cancelled' };
+    const comps = await components(locks);
+    const dir = await deps.dialogs.pickFolder();
+    if (!dir) return { ok: false, reason: 'cancelled' };
+    const files: string[] = [];
+    for (const f of await sbomFiles(repo, 'unreleased', comps, deps)) files.push(await writeNew(dir, f.name, f.text));
+    return { ok: true, files };
+  } catch (e) {
+    return err(e instanceof Error ? e.message : 'The SBOM could not be written.');
+  }
+}
+
+/**
+ * Download the signed report of one repo: the records are read, the whole hash chain is checked (a broken chain is never signed), the report
+ * is signed with the local key and checked again before it is written. With `includeSbom` the SBOM files go next to it and the report holds their SHA-256.
+ */
+export async function runExportReport(req: ExportReportRequest, deps: ExportDeps): Promise<ExportResult> {
+  if (deps.isSample()) return { ok: false, reason: 'sample', message: 'Sign in with an account that has Ledger turned on to export real data.' };
+  try {
+    const records = await deps.api.records(req.repo);
+    if (records.length === 0) return { ok: false, reason: 'no_records', message: `${req.repo} has no records yet.` };
+    const check = verifyChain(records);
+    if (!check.ok) return { ok: false, reason: 'chain_broken', message: `The record chain of ${req.repo} is broken at record ${check.brokenAt}. A report cannot be signed.` };
+
+    let comps: SbomComponent[] = [];
+    if (req.includeSbom) {
+      const locks = await deps.dialogs.pickLockfiles();
+      if (!locks?.length) return { ok: false, reason: 'cancelled' };
+      comps = await components(locks);
+    }
+    const dir = await deps.dialogs.pickFolder();
+    if (!dir) return { ok: false, reason: 'cancelled' };
+
+    const sboms = req.includeSbom ? await sbomFiles(req.repo, 'unreleased', comps, deps) : [];
+    const view = buildLedgerData({ org: '', now: deps.now(), repos: [{ repo: req.repo, records, chainOk: true }] });
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    const signed = signReport(
+      {
+        version: 1,
+        repo: req.repo,
+        release: 'unreleased',
+        period: view.report.period,
+        createdAt: new Date(deps.now()).toISOString(),
+        // Records carry no code, so the license check did not run: say null, not 0.
+        counts: { changes: view.changes.length, reviewed: view.changes.filter((c) => c.reviewed).length, openLicenseFlags: null, components: new Set(comps.map((c) => `${c.name}@${c.version}`)).size, unlicensed: unlicensed(comps) },
+        files: sboms.map((f) => fileDigest(f.name, f.text)),
+      },
+      records,
+      deps.keys.private(),
+    );
+    const verdict = verifyReport(signed, { records });
+    if (!verdict.ok) return err(`The report did not verify after signing (${verdict.problems.join(', ')}). Nothing was written.`);
+
+    const files: string[] = [];
+    for (const f of sboms) files.push(await writeNew(dir, f.name, f.text));
+    files.push(await writeNew(dir, `${slug(req.repo)}-report-${day(deps.now())}.json`, `${JSON.stringify(signed, null, 2)}\n`));
+    return { ok: true, files };
+  } catch (e) {
+    return err(e instanceof Error ? e.message : 'The report could not be written.');
+  }
+}

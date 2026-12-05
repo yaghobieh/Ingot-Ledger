@@ -104,6 +104,8 @@ a.lg-row:hover { background: var(--sidebar); }
 .lg-toggle { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 13px 18px; cursor: pointer; }
 .lg-toggle + .lg-toggle { border-top: 1px solid var(--hairline); }
 .lg-toggle__sub { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+select { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--hairline); border-radius: 8px; padding: 6px 10px; max-width: 60%; }
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lg-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .lg-switch { width: 44px; height: 26px; border-radius: 13px; background: var(--idle); display: inline-flex; align-items: center; padding: 2px; justify-content: flex-start; flex: none; }
 .lg-switch span { width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }

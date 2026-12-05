@@ -14,7 +14,7 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
   const stats: [string, string][] = [
     ['AI changes', String(s.changes)],
     ['Reviewed by a person', `${s.reviewedPct}%`],
-    ['Open license flags', String(s.openFlags)],
+    ['Open license flags', data.licenseChecked === false ? '—' : String(s.openFlags)],
     ['Full record', `${s.fullRecordPct}%`],
   ];
   return (

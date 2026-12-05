@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { IngotAccountClient } from './auth';
 import { APP_NAME, aboutOptions, buildMenuTemplate } from './branding';
+import { SigningKeyStore } from './exports';
 import { registerIpc } from './ipc';
+import { LedgerApi } from './ledger-api';
+import { createLedgerHandlers } from './ledger-main';
 import { AccountSession } from './session';
 import { SharedSessionStore } from './shared-session';
 import { EVENTS } from '../shared/ipc';
@@ -74,12 +77,25 @@ app.whenReady().then(() => {
     ),
   );
   // Sign-in with the real Ingot account, shared with the other Ingot desktop apps of this OS user (~/.ingot/account). No OS secret store.
-  const account = new AccountSession(
-    new IngotAccountClient({ portalUrl: process.env.INGOT_PORTAL_URL, serverUrl: process.env.INGOT_SERVER_URL }),
-    new SharedSessionStore(),
-    (url) => shell.openExternal(url),
-  );
-  registerIpc(ipcMain, { session: account, isTrusted });
+  const accountClient = new IngotAccountClient({ portalUrl: process.env.INGOT_PORTAL_URL, serverUrl: process.env.INGOT_SERVER_URL });
+  const account = new AccountSession(accountClient, new SharedSessionStore(), (url) => shell.openExternal(url));
+  // Records come from ingot-server with the same account. They are read only when the server has Ledger turned on for it; otherwise the sample stays.
+  const ledger = createLedgerHandlers({
+    api: new LedgerApi({ baseUrl: accountClient.serverUrl, token: () => account.accessToken(), fetch }),
+    account: async () => (await account.status()).account,
+    dialogs: {
+      async pickLockfiles() {
+        const r = await dialog.showOpenDialog({ title: 'Choose the lock files of the project', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Lock files', extensions: ['json', 'yaml', 'lock'] }] });
+        return r.canceled ? undefined : r.filePaths;
+      },
+      async pickFolder() {
+        const r = await dialog.showOpenDialog({ title: 'Choose where to save the files', properties: ['openDirectory', 'createDirectory'] });
+        return r.canceled ? undefined : r.filePaths[0];
+      },
+    },
+    keys: new SigningKeyStore(join(app.getPath('userData'), 'signing-key.pem')),
+  });
+  registerIpc(ipcMain, { session: account, ledger, isTrusted });
   let win = createWindow();
   // A sign-in or sign-out made in another Ingot app is followed here.
   account.watch((state) => win.webContents.send(EVENTS.authChanged, state));

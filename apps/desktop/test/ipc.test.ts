@@ -15,10 +15,14 @@ describe('IPC', () => {
   const session = { status: vi.fn(async () => ({ signedIn: true })), signIn: vi.fn(async () => ({ signedIn: true })), signOut: vi.fn(async () => ({ signedIn: false })) };
   const handlers = new Map<string, (event: { senderFrame?: { url: string } | null }) => unknown>();
   const ipc: IpcMainLike = { handle: (channel, listener) => void handlers.set(channel, listener as never) };
-  registerIpc(ipc, { session: session as never, isTrusted: (url) => url === 'file:///app/index.html' });
+  const ledger = { load: vi.fn(async () => ({ source: 'sample' })), exportSbom: vi.fn(async () => ({ ok: true, files: [] })), exportReport: vi.fn(async () => ({ ok: true, files: [] })) };
+  registerIpc(ipc, { session: session as never, ledger: ledger as never, isTrusted: (url) => url === 'file:///app/index.html' });
+
+  const app = { senderFrame: { url: 'file:///app/index.html' } };
 
   it('answers calls from the app window', async () => {
-    for (const channel of Object.values(IPC)) await handlers.get(channel)!({ senderFrame: { url: 'file:///app/index.html' } });
+    for (const channel of [IPC.authStatus, IPC.signIn, IPC.signOut, IPC.dataLoad]) await handlers.get(channel)!(app);
+    expect(ledger.load).toHaveBeenCalledOnce();
     expect(session.status).toHaveBeenCalledOnce();
     expect(session.signIn).toHaveBeenCalledOnce();
     expect(session.signOut).toHaveBeenCalledOnce();
@@ -29,5 +33,20 @@ describe('IPC', () => {
     expect(() => handlers.get(IPC.signIn)!({ senderFrame: { url: 'https://evil.example/' } })).toThrow(/untrusted frame/);
     expect(() => handlers.get(IPC.signOut)!({ senderFrame: null })).toThrow(/untrusted frame/);
     expect(session.signIn).not.toHaveBeenCalled();
+  });
+
+  it('checks what the renderer sends to the exports before running them', async () => {
+    await handlers.get(IPC.exportSbom)!(app, 'acme/shop');
+    expect(ledger.exportSbom).toHaveBeenCalledWith('acme/shop');
+    for (const bad of [undefined, '', 42, { repo: 'x' }, 'x'.repeat(300)]) await expect((handlers.get(IPC.exportSbom) as never as (e: unknown, a: unknown) => Promise<unknown>)(app, bad)).rejects.toThrow(/Invalid/);
+    await handlers.get(IPC.exportReport)!(app, { repo: 'acme/shop', includeSbom: true, extra: 'ignored' });
+    expect(ledger.exportReport).toHaveBeenCalledWith({ repo: 'acme/shop', includeSbom: true });
+    for (const bad of [null, {}, { repo: 'a' }, { repo: 'a', includeSbom: 'yes' }, { repo: 5, includeSbom: true }]) await expect((handlers.get(IPC.exportReport) as never as (e: unknown, a: unknown) => Promise<unknown>)(app, bad)).rejects.toThrow(/Invalid/);
+    expect(ledger.exportReport).toHaveBeenCalledOnce();
+  });
+
+  it('refuses the export calls from any other frame', () => {
+    expect(() => handlers.get(IPC.exportReport)!({ senderFrame: { url: 'https://evil.example/' } })).toThrow(/untrusted frame/);
+    expect(() => handlers.get(IPC.dataLoad)!({ senderFrame: null })).toThrow(/untrusted frame/);
   });
 });

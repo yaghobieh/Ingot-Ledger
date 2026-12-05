@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { SAMPLE, type FindingState, type LedgerData, type RangeKey } from '@ingot-ledger/core';
-import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type Include, type NavKey, type ThemePref } from '@ingot-ledger/ui';
+import { SAMPLE, viewFor, type FindingState, type LedgerData, type RangeKey } from '@ingot-ledger/core';
+import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type ExportKind, type ExportStatus, type Include, type NavKey, type ThemePref } from '@ingot-ledger/ui';
 import type { Route } from './route';
 
 export interface ScreensProps {
@@ -9,12 +9,19 @@ export interface ScreensProps {
   onSignOut: () => void;
   theme?: ThemePref;
   onTheme?: (theme: ThemePref) => void;
-  /** Sample data until the app reads the records from ingot-server. */
+  /** The sample until the account's records were read from ingot-server. */
   data?: LedgerData;
+  /** Reports: the repository downloads are for, and the download calls. */
+  repo?: string;
+  onRepo?: (repo: string) => void;
+  onExport?: (kind: ExportKind, includeSbom: boolean) => void;
+  exporting?: ExportStatus;
 }
 
 /** The four screens inside the shell. The choices (range, filter, include) live here so they survive moving between screens. */
-export function Screens({ route, account, onSignOut, theme, onTheme, data = SAMPLE }: ScreensProps) {
+export function Screens({ route, account, onSignOut, theme, onTheme, data: all = SAMPLE, repo, onRepo, onExport, exporting }: ScreensProps) {
+  // Reports are for one repository; the overview and the licenses show them all.
+  const data = route.page === 'reports' ? viewFor(all, repo) : all;
   const [range, setRange] = useState<RangeKey>('30d');
   const [filter, setFilter] = useState<FindingState>('open');
   const [include, setInclude] = useState<Include>(DEFAULT_INCLUDE);
@@ -23,8 +30,8 @@ export function Screens({ route, account, onSignOut, theme, onTheme, data = SAMP
   return (
     <Shell active={active} org={data.org} chainOk={data.chainOk} account={account} onSignOut={onSignOut} theme={theme} onTheme={onTheme}>
       {route.page === 'change' && change ? <ChangeScreen change={change} /> : null}
-      {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} /> : null}
-      {route.page === 'reports' ? <ReportsScreen data={data} range={range} include={include} onInclude={(k, on) => setInclude({ ...include, [k]: on })} /> : null}
+      {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} real={!data.sample} checked={data.licenseChecked !== false} /> : null}
+      {route.page === 'reports' ? <ReportsScreen data={data} range={range} include={include} onInclude={(k, on) => setInclude({ ...include, [k]: on })} repo={repo} onRepo={onRepo} onExport={onExport ? (kind) => onExport(kind, include.sbom) : undefined} exporting={exporting} /> : null}
       {active === 'overview' ? <OverviewScreen data={data} range={range} onRange={setRange} /> : null}
     </Shell>
   );
