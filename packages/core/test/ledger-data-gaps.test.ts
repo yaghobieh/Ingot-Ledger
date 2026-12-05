@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLedgerData, inRange, type ServerRecord } from '../src/index.js';
+import { buildLedgerData, inRange, searchChanges, type ServerRecord } from '../src/index.js';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 const rec = (over: Partial<ServerRecord> = {}): ServerRecord => ({ seq: 1, ts: '2026-12-04T10:00:00Z', repo: 'acme/shop', source: 'ingot_review', changeId: 'pr-acme/shop#1', model: 'Blaze', agent: 'Ingot Review', promptHash: 'ab'.repeat(32), reviewer: 'dana', approver: 'omer', commit: 'abc1234', hash: 'h1', ...over });
@@ -31,5 +31,17 @@ describe('timeline times', () => {
     expect(tl[0]?.iso).toBe('2026-12-04T10:00:00Z');
     expect(tl[1]?.iso).toBeUndefined();
     expect(tl[1]?.at).toBe('junk');
+  });
+});
+
+describe('searching changes', () => {
+  const data = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'acme/shop', records: [rec(), rec({ seq: 2, changeId: 'pr-acme/shop#2', model: 'Sonnet', reviewer: 'noa', approver: 'noa', prUrl: 'https://github.com/acme/shop/pull/2', hash: 'h2' })], chainOk: true }] });
+  it('finds by any word in the title, number, model or person, in any case, and needs every word', () => {
+    expect(searchChanges(data.changes, '')).toHaveLength(2);
+    expect(searchChanges(data.changes, 'SONNET').map((c) => c.pr)).toEqual([2]);
+    expect(searchChanges(data.changes, '#1')).toHaveLength(1);
+    expect(searchChanges(data.changes, 'noa pull').map((c) => c.pr)).toEqual([2]);
+    expect(searchChanges(data.changes, 'noa blaze')).toHaveLength(0);
+    expect(searchChanges(data.changes, 'zzz')).toHaveLength(0);
   });
 });

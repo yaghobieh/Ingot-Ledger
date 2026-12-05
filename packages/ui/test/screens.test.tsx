@@ -276,3 +276,10 @@ describe('a very large record', () => {
     expect(html).not.toContain('Show more');
   });
 });
+
+describe('the Changes search box', () => {
+  it('is there when there are changes, and not when the record is empty', () => {
+    expect(renderToStaticMarkup(<ChangesScreen data={SAMPLE} />)).toContain('type="search"');
+    expect(renderToStaticMarkup(<ChangesScreen data={{ ...SAMPLE, sample: false, changes: [] }} />)).not.toContain('type="search"');
+  });
+});

@@ -127,6 +127,8 @@ export const ROWS: readonly Row[] = [
   ['All changes · sample data', 'Todos los cambios · datos de ejemplo', 'כל השינויים · נתוני דוגמה'],
   ['Showing {shown} of {total}', 'Mostrando {shown} de {total}', 'מוצגים {shown} מתוך {total}'],
   ['Show more', 'Mostrar más', 'הצגת עוד'],
+  ['Search changes', 'Buscar cambios', 'חיפוש שינויים'],
+  ['No changes match "{query}".', 'Ningún cambio coincide con "{query}".', 'אין שינויים שמתאימים ל-"{query}".'],
   // Empty and missing
   ['Skip to content', 'Saltar al contenido', 'דילוג לתוכן'],
   ['No changes yet', 'Todavía no hay cambios', 'עדיין אין שינויים'],
