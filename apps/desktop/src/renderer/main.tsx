@@ -1,21 +1,27 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SignInScreen } from '@ingot-ledger/ui';
 import '@ingot-ledger/ui/styles.css';
-import { PRODUCT } from '@ingot-ledger/core';
+import { Screens } from './Screens';
+import { parseRoute } from './route';
 import { useAuth } from './useAuth';
+
+const useRoute = () => {
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const on = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return parseRoute(hash);
+};
 
 function App() {
   const auth = useAuth(window.ledger);
+  const route = useRoute();
   if (!auth.state) return null;
   if (!auth.state.signedIn) return <SignInScreen busy={auth.busy} error={auth.error} onSignIn={auth.signIn} />;
-  // The screens arrive in IDEA-1423; until then a signed-in window shows who is signed in.
-  return (
-    <main style={{ padding: 48 }}>
-      <h1 style={{ margin: 0, fontSize: 34, fontWeight: 600, letterSpacing: '-0.025em' }}>{PRODUCT.name}</h1>
-      <p style={{ color: 'var(--muted)' }}>Signed in as {auth.state.account ?? 'your Ingot account'}.</p>
-      <button type="button" className="lg-button" onClick={auth.signOut}>Sign out</button>
-    </main>
-  );
+  return <Screens route={route} account={auth.state.account} onSignOut={auth.signOut} />;
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
