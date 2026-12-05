@@ -1,11 +1,11 @@
-import { CHANGE_STATUS, type LedgerChange } from '@ingot-ledger/core';
+import { CHANGE_STATUS, FINDING_STATES, LICENSE_ACTION, licenseAction, type LedgerChange, type LicenseFinding } from '@ingot-ledger/core';
 import { FactRow, Group, Status } from './parts';
-import { formatWhen, tChangeTitle, tTimeline, useLocale, useT, type T } from './i18n';
+import { formatWhen, tChangeTitle, tServerMessage, tTimeline, useLocale, useT, type T } from './i18n';
 
 const sealed = (t: T, c: LedgerChange) => t(c.status === 'sealed' ? 'Sealed in the record' : CHANGE_STATUS[c.status].label);
 
 /** The record of one AI change: who made it, who approved it, and what happened in order. */
-export function ChangeScreen({ change: c }: { change: LedgerChange }) {
+export function ChangeScreen({ change: c, findings = [] }: { change: LedgerChange; /** The license findings of this change. */ findings?: readonly LicenseFinding[] }) {
   const t = useT();
   const locale = useLocale();
   const st = CHANGE_STATUS[c.status];
@@ -42,6 +42,26 @@ export function ChangeScreen({ change: c }: { change: LedgerChange }) {
           <FactRow label={t('License check')} value={t(c.licenseCheck)} />
         </Group>
       </div>
+      {findings.length > 0 ? (
+        <Group title={t('License findings')}>
+          {findings.map((f) => {
+            const action = LICENSE_ACTION[licenseAction(f.license)];
+            return (
+              <div key={f.id} className="lg-row">
+                <div className="lg-row__main">
+                  <div className="lg-row__title">{f.path}</div>
+                  <div className="lg-row__meta">{f.source ? tServerMessage(t, f.source) : t('{n}% match', { n: f.match })}</div>
+                </div>
+                <div className="lg-row__end">
+                  <span className="lg-chip">{f.license}</span>
+                  <span className="lg-muted">{t(FINDING_STATES.find((s) => s.key === f.state)?.label ?? f.state)}</span>
+                  {f.state === 'open' ? <Status tone={action.tone} label={t(action.label)} /> : null}
+                </div>
+              </div>
+            );
+          })}
+        </Group>
+      ) : null}
       <Group title={t('Timeline')}>
         {c.timeline.map((entry) => (
           <FactRow key={`${entry.at}-${entry.text}`} label={tTimeline(t, entry.text)} value={entry.iso ? formatWhen(locale, entry.iso) : entry.at} />

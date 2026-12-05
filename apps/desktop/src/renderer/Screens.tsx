@@ -48,7 +48,7 @@ export function Screens({ route, account, onSignOut, theme, onTheme, localePref,
   return (
     <Shell active={active} org={data.org} chainOk={data.chainOk} account={account} onSignOut={onSignOut} theme={theme} onTheme={onTheme} localePref={localePref} onLocale={onLocale} notice={notice} onRetry={onRetry}>
       {route.page === 'changes' ? <ChangesScreen data={data} /> : null}
-      {route.page === 'change' ? change ? <ChangeScreen change={change} /> : <ChangeMissing empty={data.changes.length === 0} /> : null}
+      {route.page === 'change' ? change ? <ChangeScreen change={change} findings={data.findings.filter((f) => f.changeId === change.id)} /> : <ChangeMissing empty={data.changes.length === 0} /> : null}
       {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} real={!data.sample} checked={data.licenseChecked !== false || (data.licenseCoverage?.checked ?? 0) > 0} coverage={data.licenseCoverage} notIncluded={needsPlan(data.entitlements, 'licenseCheck')} /> : null}
       {route.page === 'reports' ? <ReportsScreen data={data} range={range} include={include} onInclude={(k, on) => setInclude({ ...include, [k]: on })} repo={repo} onRepo={onRepo} onExport={onExport ? (kind) => onExport(kind, include.sbom) : undefined} exporting={exporting} onReveal={onReveal} platform={platform} /> : null}
       {active === 'overview' ? <OverviewScreen data={data} range={range} onRange={setRange} /> : null}
