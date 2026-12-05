@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Logo } from './Logo';
-import { StatusDot } from './parts';
+import { Segmented, StatusDot } from './parts';
+import { THEME_OPTIONS, type ThemePref } from './theme';
 
 export type NavKey = 'overview' | 'changes' | 'licenses' | 'reports';
 
@@ -18,11 +19,14 @@ export interface ShellProps {
   chainOk: boolean;
   account?: string;
   onSignOut?: () => void;
+  /** The look choice (System, Light, Dark) and its change; the switch shows when both are given. */
+  theme?: ThemePref;
+  onTheme?: (theme: ThemePref) => void;
   children: ReactNode;
 }
 
 /** The window of the app: the grey sidebar with the logo, the four places and the state of the record, and the page next to it. */
-export function Shell({ active, org, chainOk, account, onSignOut, children }: ShellProps) {
+export function Shell({ active, org, chainOk, account, onSignOut, theme, onTheme, children }: ShellProps) {
   return (
     <div className="lg-app">
       <nav className="lg-side" aria-label="Ledger">
@@ -41,6 +45,11 @@ export function Shell({ active, org, chainOk, account, onSignOut, children }: Sh
           <button type="button" className="lg-side__out" onClick={onSignOut}>
             Sign out
           </button>
+        ) : null}
+        {theme && onTheme ? (
+          <div className="lg-theme">
+            <Segmented label="Appearance" options={THEME_OPTIONS} value={theme} onChange={onTheme} />
+          </div>
         ) : null}
         <div className="lg-side__foot">
           <StatusDot tone={chainOk ? 'ok' : 'bad'} />

@@ -5,3 +5,4 @@ export { OverviewScreen, type OverviewScreenProps } from './OverviewScreen';
 export { ChangeScreen } from './ChangeScreen';
 export { LicensesScreen, type LicensesScreenProps } from './LicensesScreen';
 export { ReportsScreen, DEFAULT_INCLUDE, type Include, type IncludeKey, type ReportsScreenProps } from './ReportsScreen';
+export { THEME_OPTIONS, THEME_STORAGE_KEY, parseTheme, resolveTheme, type Theme, type ThemePref } from './theme';
