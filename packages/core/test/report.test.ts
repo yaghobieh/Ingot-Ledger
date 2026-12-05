@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { CHAIN_GENESIS, canonicalJson, chainSummary, fileDigest, generateSigningKey, recordHash, signReport, verifyChain, verifyReport, type ChainRecord, type ReportBody } from '../src/report.js';
+
+function makeChain(n: number): ChainRecord[] {
+  const out: ChainRecord[] = [];
+  let prev = CHAIN_GENESIS;
+  for (let i = 1; i <= n; i++) {
+    const base = { seq: i, ts: `2026-12-0${i}T10:00:00Z`, ownerId: 'o1', repo: 'acme/shop', userId: 'u1', source: 'ide', changeId: `chg-${i}`, model: 'blaze', promptHash: 'ab'.repeat(32), edits: [{ path: 'a.ts', added: 3, removed: 1 }], prevHash: prev };
+    const hash = recordHash(base);
+    out.push({ ...base, hash });
+    prev = hash;
+  }
+  return out;
+}
+
+const body: Omit<ReportBody, 'chain'> = {
+  version: 1,
+  repo: 'acme/shop',
+  release: '2.4.0',
+  period: 'Q4 2026',
+  createdAt: '2026-12-05T10:00:00Z',
+  counts: { changes: 3, reviewed: 3, openLicenseFlags: 0, components: 12, unlicensed: 1 },
+  files: [fileDigest('sbom.cdx.json', '{}\n')],
+};
+
+describe('canonical json and chain', () => {
+  it('sorts keys and drops undefined', () => {
+    expect(canonicalJson({ b: 1, a: [2, { d: undefined, c: 3 }] })).toBe('{"a":[2,{"c":3}],"b":1}');
+  });
+  it('accepts an intact chain, also a page from the middle', () => {
+    const chain = makeChain(4);
+    expect(verifyChain(chain)).toEqual({ ok: true, checked: 4 });
+    expect(verifyChain(chain.slice(2))).toEqual({ ok: true, checked: 2, partial: true });
+  });
+  it('finds an edited record, a removed record and a reordered pair', () => {
+    const chain = makeChain(4);
+    expect(verifyChain(chain.map((r, i) => (i === 1 ? { ...r, model: 'other' } : r))).brokenAt).toBe(2);
+    expect(verifyChain([chain[0]!, chain[2]!, chain[3]!]).brokenAt).toBe(3);
+    expect(verifyChain([chain[1]!, chain[0]!, chain[2]!]).ok).toBe(false);
+  });
+});
+
+describe('signed report', () => {
+  const key = generateSigningKey();
+  const chain = makeChain(3);
+  const report = signReport(body, chain, key.privateKey);
+
+  it('signs and verifies, with and without the records', () => {
+    expect(report.body.chain).toEqual({ head: chain[2]!.hash, records: 3, firstSeq: 1, lastSeq: 3 });
+    expect(verifyReport(report)).toEqual({ ok: true, problems: [] });
+    expect(verifyReport(report, { records: chain, trustedKeyId: report.keyId }).ok).toBe(true);
+  });
+  it('survives a JSON round trip, which is how it is shared', () => {
+    expect(verifyReport(JSON.parse(JSON.stringify(report))).ok).toBe(true);
+  });
+  it('detects a changed body, even when the hash is recomputed by the attacker', () => {
+    const forged = JSON.parse(JSON.stringify(report));
+    forged.body.counts.openLicenseFlags = 7;
+    expect(verifyReport(forged).problems).toContain('body_changed');
+    forged.bodyHash = signReport({ ...body, counts: forged.body.counts }, chain, generateSigningKey().privateKey).bodyHash;
+    expect(verifyReport(forged).problems).toContain('bad_signature');
+  });
+  it('detects a swapped key and an untrusted key', () => {
+    const other = generateSigningKey();
+    expect(verifyReport({ ...report, publicKey: other.publicKey }).ok).toBe(false);
+    expect(verifyReport(report, { trustedKeyId: 'ffffffffffffffff' }).problems).toEqual(['key_mismatch']);
+  });
+  it('detects records that were changed after signing, or a different chain', () => {
+    const edited = chain.map((r, i) => (i === 0 ? { ...r, approver: 'nobody' } : r));
+    expect(verifyReport(report, { records: edited }).problems).toEqual(['chain_broken']);
+    expect(verifyReport(report, { records: makeChain(4) }).problems).toEqual(['chain_head_differs']);
+    expect(verifyReport(report, { records: chain.slice(1) }).problems).toEqual(['chain_range_differs']);
+  });
+  it('refuses to sign over a broken chain or no records', () => {
+    expect(() => signReport(body, chain.map((r, i) => (i === 1 ? { ...r, model: 'x' } : r)), key.privateKey)).toThrow(/broken at record 2/);
+    expect(() => signReport(body, [], key.privateKey)).toThrow(/at least one record/);
+    expect(() => chainSummary([])).toThrow();
+  });
+});
