@@ -1,3 +1,4 @@
+import { flagsNote, flagsText } from './flags';
 import { includes, inRange, needsPlan, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
 import { Logo } from './Logo';
 import { ChainWarning, FactRow, Group } from './parts';
@@ -49,10 +50,10 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
   const plan = data.entitlements;
   const can = (feature: 'signedReport' | 'pdf' | 'sbom') => canExport && includes(plan, feature);
   const s = overviewStats(inRange(data.changes, range), data.findings);
-  const cells: [string, string, boolean][] = [
+  const cells: [string, string, boolean, string?][] = [
     ['AI changes', String(s.changes), include.records],
     ['Reviewed', `${s.reviewedPct}%`, include.records],
-    ['License flags', data.licenseChecked === false ? '—' : String(s.openFlags), include.licenses],
+    ['License flags', flagsText(data, s.openFlags), include.licenses, flagsNote(t, data)],
     ['Components', r.components === 0 && !data.sample ? '—' : String(r.components), include.sbom],
   ];
   return (
@@ -152,10 +153,11 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
             <div className="lg-paper__grid">
               {cells
                 .filter(([, , on]) => on)
-                .map(([label, value]) => (
+                .map(([label, value, , note]) => (
                   <div key={label}>
                     {label}
                     <div className="lg-paper__num">{value}</div>
+                    {note ? <div className="lg-muted">{note}</div> : null}
                   </div>
                 ))}
             </div>

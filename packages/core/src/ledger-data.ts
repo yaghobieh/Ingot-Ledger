@@ -1,9 +1,9 @@
-import type { ChangeStatus, LedgerChange, LedgerData, ReportScope } from './model.js';
+import type { ChangeStatus, FindingState, LedgerChange, LedgerData, LicenseFinding, ReportScope } from './model.js';
 
 /**
  * Records of ingot-server (IDEA-1418) as the screens show them. Pure, so it also runs in the main process and in tests.
  * Honest by construction: a field the record does not hold is left empty, never filled with a guess. Records carry no code,
- * so there are no license findings here; the license check runs on code and has its own entry point.
+ * so they hold no license findings; those come from the license checks Ingot Review reports per change (IDEA-1472, IDEA-1473).
  */
 
 /** The fields the screens use from a server record. */
@@ -28,9 +28,20 @@ export interface ServerRecord {
   hash: string;
 }
 
+/** A license check of one change, as ingot-server answers `GET /v1/ledger/license-checks`. `findings: []` means checked and nothing found. */
+export interface ServerLicenseCheck {
+  changeId: string;
+  checkedAt?: string;
+  findings: readonly { path: string; license: string; match: number; source: string; state: string }[];
+}
+
+const STATES: readonly string[] = ['open', 'accepted', 'rewritten'];
+
 export interface RepoRecords {
   repo: string;
   records: readonly ServerRecord[];
+  /** The license checks of the repo's changes, when the server gave them. Absent: nothing was checked. */
+  licenseChecks?: readonly ServerLicenseCheck[];
   /** The hash chain of the repo checked out. */
   chainOk: boolean;
 }
@@ -60,7 +71,7 @@ const clock = (ts: string): string => {
   return Number.isNaN(d.getTime()) ? ts : `${d.toISOString().slice(5, 10)} ${d.toISOString().slice(11, 16)}`;
 };
 
-function toChange(repo: string, all: readonly ServerRecord[], now: number): LedgerChange {
+function toChange(repo: string, all: readonly ServerRecord[], now: number, check: ServerLicenseCheck | undefined): LedgerChange {
   const last = all[all.length - 1]!;
   const reviewer = str(last.reviewer);
   const approver = str(last.approver);
@@ -69,7 +80,8 @@ function toChange(repo: string, all: readonly ServerRecord[], now: number): Ledg
   const prUrl = str(last.prUrl);
   const pr = /\/pull\/(\d+)/.exec(prUrl)?.[1];
   const commit = str(last.commit);
-  const status: ChangeStatus = approver === '' ? 'awaiting_review' : 'sealed';
+  // An open license finding comes first: it blocks the release whatever the review says.
+  const status: ChangeStatus = check?.findings.some((f) => f.state === 'open') ? 'license_match' : approver === '' ? 'awaiting_review' : 'sealed';
   const imported = last.source === 'audit_import';
   const approvals: LedgerChange['approvals'] = [];
   if (reviewer) approvals.push({ label: 'Reviewed', who: reviewer });
@@ -95,7 +107,7 @@ function toChange(repo: string, all: readonly ServerRecord[], now: number): Ledg
     fullRecord: !imported && model !== '' && str(last.agent) !== '' && str(last.promptHash) !== '' && reviewer !== '' && approver !== '' && (commit !== '' || prUrl !== ''),
     approvals,
     ...(commit ? { commit: commit.slice(0, 7) } : {}),
-    licenseCheck: 'Not checked',
+    licenseCheck: !check ? 'Not checked' : check.findings.length === 0 ? 'Checked, no restrictive license declared' : check.findings.some((f) => f.state === 'open') ? 'Checked, findings open' : 'Checked, all findings handled',
     timeline: all.map((r) => ({ text: `Recorded from ${SOURCE_LABEL[r.source] ?? r.source}${str(r.approver) ? ', approved' : ''}`, at: clock(r.ts), ...(Number.isNaN(new Date(r.ts).getTime()) ? {} : { iso: r.ts }) })),
     ageDays,
   };
@@ -116,14 +128,25 @@ export interface BuildInput {
 /** The screens' data for the records of an account. One change per (repo, change id): later records of the same change are its timeline. Newest first. */
 export function buildLedgerData(input: BuildInput): LedgerData {
   const changes: LedgerChange[] = [];
+  const findings: LicenseFinding[] = [];
+  let checked = 0;
   let unmarked = 0;
-  for (const { repo, records } of input.repos) {
+  for (const { repo, records, licenseChecks } of input.repos) {
     const byChange = new Map<string, ServerRecord[]>();
     for (const r of [...records].sort((a, b) => a.seq - b.seq)) byChange.set(r.changeId, [...(byChange.get(r.changeId) ?? []), r]);
+    const checks = new Map((licenseChecks ?? []).map((c) => [c.changeId, c]));
     for (const group of byChange.values()) {
       // A change counts as AI-made unless every record of it says otherwise.
       if (group.every((r) => r.aiMade === false)) unmarked += 1;
-      else changes.push(toChange(repo, group, input.now));
+      else {
+        const check = checks.get(group[group.length - 1]!.changeId);
+        const change = toChange(repo, group, input.now, check);
+        changes.push(change);
+        if (check) checked += 1;
+        (check?.findings ?? []).forEach((f, i) => {
+          findings.push({ id: `${change.id}-lic-${i}`, title: change.title, repo, path: f.path, changeId: change.id, ...(change.pr !== undefined ? { pr: change.pr } : {}), license: f.license, match: f.match, source: f.source, state: STATES.includes(f.state) ? (f.state as FindingState) : 'open' });
+        });
+      }
     }
   }
   changes.sort((a, b) => a.ageDays - b.ageDays || b.id.localeCompare(a.id));
@@ -145,12 +168,13 @@ export function buildLedgerData(input: BuildInput): LedgerData {
     org: input.org,
     repos: input.repos.map((r) => r.repo),
     reports: Object.fromEntries(input.repos.map((r) => [r.repo, scope(r.repo, [r])])),
-    licenseChecked: false,
+    licenseChecked: changes.length > 0 && checked === changes.length,
+    licenseCoverage: { checked, total: changes.length },
     chainOk: input.repos.every((r) => r.chainOk),
     ...(input.repos.some((r) => !r.chainOk) ? { brokenRepos: input.repos.filter((r) => !r.chainOk).map((r) => r.repo) } : {}),
     ...(unmarked > 0 ? { unmarkedReviews: unmarked } : {}),
     changes,
-    findings: [],
+    findings,
     report: scope(input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`, input.repos),
   };
 }
@@ -159,5 +183,8 @@ export function buildLedgerData(input: BuildInput): LedgerData {
 export function viewFor(data: LedgerData, repo: string | undefined): LedgerData {
   const report = repo ? data.reports?.[repo] : undefined;
   if (!repo || !report) return data;
-  return { ...data, changes: data.changes.filter((c) => c.repo === repo), findings: data.findings.filter((f) => f.repo === repo), report };
+  const changes = data.changes.filter((c) => c.repo === repo);
+  // The coverage of a repository is counted from its own changes, so one unchecked repo does not hide another's count.
+  const coverage = data.licenseCoverage ? { checked: changes.filter((c) => c.licenseCheck !== 'Not checked').length, total: changes.length } : undefined;
+  return { ...data, changes, findings: data.findings.filter((f) => f.repo === repo), ...(coverage ? { licenseCoverage: coverage, licenseChecked: coverage.total > 0 && coverage.checked === coverage.total } : {}), report };
 }

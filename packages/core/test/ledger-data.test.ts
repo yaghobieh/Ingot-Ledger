@@ -103,3 +103,33 @@ describe('changes without an agent marker', () => {
     expect(d.unmarkedReviews).toBeUndefined();
   });
 });
+
+describe('license checks in buildLedgerData (IDEA-1474)', () => {
+  const f = (path: string, state = 'open') => ({ path, license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state });
+  const build = (checks: { changeId: string; findings: ReturnType<typeof f>[] }[] | undefined, repo = 'acme/shop') => buildLedgerData({ org: 'a', now: NOW, repos: [{ repo, chainOk: true, records: [rec({ seq: 1 }), rec({ seq: 2 })], ...(checks ? { licenseChecks: checks } : {}) }] });
+
+  it('no checks: not checked, no findings, coverage 0 of 2', () => {
+    const d = build(undefined);
+    expect(d.licenseChecked).toBe(false);
+    expect(d.licenseCoverage).toEqual({ checked: 0, total: 2 });
+    expect(d.findings).toEqual([]);
+  });
+  it('checked with nothing found is a check, not a finding', () => {
+    const d = build([{ changeId: 'chg-1', findings: [] }, { changeId: 'chg-2', findings: [] }]);
+    expect(d.licenseChecked).toBe(true);
+    expect(d.findings).toEqual([]);
+    expect(d.changes.every((c) => c.licenseCheck === 'Checked, no restrictive license declared')).toBe(true);
+  });
+  it('findings carry the change they belong to; an unknown state is treated as open', () => {
+    const d = build([{ changeId: 'chg-2', findings: [f('a.ts'), f('b.ts', 'weird')] }]);
+    const change = d.changes.find((c) => c.title === 'chg-2')!;
+    expect(d.findings.map((x) => [x.path, x.state, x.changeId])).toEqual([['a.ts', 'open', change.id], ['b.ts', 'open', change.id]]);
+    expect(new Set(d.findings.map((x) => x.id)).size).toBe(2);
+    // an open finding makes the change a "License match"; a handled one does not
+    expect(change.status).toBe('license_match');
+    expect(build([{ changeId: 'chg-2', findings: [f('a.ts', 'accepted')] }]).changes.find((c) => c.title === 'chg-2')!.status).toBe('sealed');
+  });
+  it('a check for a change with no record is ignored', () => {
+    expect(build([{ changeId: 'chg-99', findings: [f('x.ts')] }]).findings).toEqual([]);
+  });
+});

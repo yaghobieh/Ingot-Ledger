@@ -1,4 +1,4 @@
-import { SAMPLE, buildLedgerData, type LedgerEntitlementsInfo, type RepoRecords } from '@ingot-ledger/core';
+import { SAMPLE, buildLedgerData, type LedgerEntitlementsInfo, type RepoRecords, type ServerLicenseCheck } from '@ingot-ledger/core';
 import { verifyChain, type ChainRecord, type ReportBody } from '@ingot-ledger/core/report';
 import type { LoadResult } from '../shared/ipc';
 
@@ -101,6 +101,21 @@ export class LedgerApi {
     throw new Error(`${repo} has too many records to read in one go.`);
   }
 
+  /**
+   * The license checks Ingot Review reported for the changes of a repo (IDEA-1472). Undefined when the server has none to give: an older
+   * server (404), a plan without the check (403), or an answer that cannot be read. The records still show; the changes say "Not checked".
+   */
+  async licenseChecks(repo: string): Promise<ServerLicenseCheck[] | undefined> {
+    try {
+      const body = await this.get<{ checks?: unknown }>(`/v1/ledger/license-checks?repo=${encodeURIComponent(repo)}`);
+      if (!Array.isArray(body.checks)) return undefined;
+      return body.checks.filter((c): c is ServerLicenseCheck => !!c && typeof (c as ServerLicenseCheck).changeId === 'string' && Array.isArray((c as ServerLicenseCheck).findings));
+    } catch (e) {
+      if (e instanceof SignedOutError) throw e;
+      return undefined;
+    }
+  }
+
   /** What the screens show: the account's records, or the sample with the reason when they cannot be read. */
   async load(opts: { org: string; now: number; signedBy?: string }): Promise<LoadResult> {
     let entitlements: LedgerEntitlementsInfo | undefined;
@@ -116,7 +131,8 @@ export class LedgerApi {
       const repos: RepoRecords[] = [];
       for (const repo of names) {
         const records = await this.records(repo);
-        repos.push({ repo, records, chainOk: verifyChain(records).ok });
+        const licenseChecks = await this.licenseChecks(repo);
+        repos.push({ repo, records, chainOk: verifyChain(records).ok, ...(licenseChecks ? { licenseChecks } : {}) });
       }
       const data = buildLedgerData({ org: opts.org, now: opts.now, repos, ...(opts.signedBy ? { signedBy: opts.signedBy } : {}) });
       return { source: 'server', data: entitlements ? { ...data, entitlements } : data };
