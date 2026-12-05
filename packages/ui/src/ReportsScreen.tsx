@@ -69,7 +69,7 @@ export function ReportsScreen({ data, range, include, onInclude }: ReportsScreen
               SBOM
             </button>
           </div>
-          <p className="lg-note">Downloads arrive with the report engine. This is a preview with sample data.</p>
+          {data.sample ? <p className="lg-note">Downloads arrive with the report engine. This is a preview with sample data.</p> : null}
         </div>
         <div className="lg-paper-wrap">
           <div className="lg-paper" aria-label="Report preview">
