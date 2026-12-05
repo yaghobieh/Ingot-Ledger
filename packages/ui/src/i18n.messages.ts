@@ -119,6 +119,12 @@ export const ROWS: readonly Row[] = [
   ['Sign-in was cancelled.', 'Se canceló el inicio de sesión.', 'הכניסה בוטלה.'],
   ['Sign-in took too long. Try again.', 'El inicio de sesión tardó demasiado. Inténtalo de nuevo.', 'הכניסה לקחה יותר מדי זמן. נסו שוב.'],
   ['Sign-in did not finish. Try again.', 'El inicio de sesión no terminó. Inténtalo de nuevo.', 'הכניסה לא הושלמה. נסו שוב.'],
+  // Banner above the page
+  ['Reading your records…', 'Leyendo tus registros…', 'קורא את הרשומות שלך…'],
+  ['Ledger is not turned on for your account yet. You are seeing sample data.', 'Ledger aún no está activado para tu cuenta. Estás viendo datos de ejemplo.', 'Ledger עדיין לא מופעל בחשבון שלך. אתם רואים נתוני דוגמה.'],
+  ['The Ingot server could not be reached. You are seeing sample data.', 'No se pudo conectar con el servidor de Ingot. Estás viendo datos de ejemplo.', 'לא ניתן להגיע לשרת של Ingot. אתם רואים נתוני דוגמה.'],
+  ['Your records could not be read. You are seeing sample data.', 'No se pudieron leer tus registros. Estás viendo datos de ejemplo.', 'לא ניתן היה לקרוא את הרשומות שלך. אתם רואים נתוני דוגמה.'],
+  ['Try again', 'Intentar de nuevo', 'ניסיון חוזר'],
   // Messages from the main process and the export
   ['Downloads need real records. Sign in with an account that has Ledger turned on.', 'Las descargas necesitan registros reales. Inicia sesión con una cuenta que tenga Ledger activado.', 'ההורדות דורשות רשומות אמיתיות. היכנסו עם חשבון ש-Ledger מופעל בו.'],
   ['Sign in with an account that has Ledger turned on to export real data.', 'Inicia sesión con una cuenta que tenga Ledger activado para exportar datos reales.', 'היכנסו עם חשבון ש-Ledger מופעל בו כדי לייצא נתונים אמיתיים.'],

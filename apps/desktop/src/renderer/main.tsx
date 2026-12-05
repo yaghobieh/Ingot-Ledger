@@ -30,7 +30,7 @@ function App() {
   return (
     <LocaleProvider locale={lang.locale}>
       {auth.state.signedIn ? (
-        <Screens route={route} account={auth.state.account} onSignOut={auth.signOut} theme={theme} onTheme={setTheme} localePref={lang.pref} onLocale={lang.setPref} data={ledger.data} repo={ledger.repo} onRepo={ledger.setRepo} onExport={ledger.runExport} exporting={ledger.exporting} />
+        <Screens route={route} account={auth.state.account} onSignOut={auth.signOut} theme={theme} onTheme={setTheme} localePref={lang.pref} onLocale={lang.setPref} data={ledger.data} repo={ledger.repo} onRepo={ledger.setRepo} onExport={ledger.runExport} exporting={ledger.exporting} notice={ledger.loading ? 'loading' : ledger.reason} onRetry={ledger.reload} />
       ) : (
         <SignInScreen busy={auth.busy} error={auth.error} onSignIn={auth.signIn} />
       )}

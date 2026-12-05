@@ -9,6 +9,11 @@ export interface UseLedgerData {
   source: LoadResult['source'];
   repo: string | undefined;
   setRepo: (repo: string) => void;
+  /** The first read is still running (or a retry is). */
+  loading: boolean;
+  /** Why the screens show the sample, when they do: set only for a signed-in account that could not be read. */
+  reason: Extract<LoadResult, { source: 'sample' }>['reason'] | undefined;
+  reload: () => void;
   exporting: ExportStatus;
   runExport: (kind: ExportKind, includeSbom: boolean) => void;
 }
@@ -39,18 +44,22 @@ export const exportMessage = (r: ExportResult): ExportStatus => {
 export function useLedgerData(bridge: LedgerBridge, signedInAs: string | undefined): UseLedgerData {
   const [result, setResult] = useState<LoadResult>({ source: 'sample', data: SAMPLE, reason: 'signed_out' });
   const [repo, setRepo] = useState<string | undefined>();
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [exporting, setExporting] = useState<ExportStatus>({ busy: false });
 
   useEffect(() => {
     let live = true;
+    setLoading(true);
     bridge.data.load().then(
       (r) => live && setResult(r),
       () => live && setResult({ source: 'sample', data: SAMPLE, reason: 'error' }),
-    );
+    ).finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [bridge, signedInAs]);
+  }, [bridge, signedInAs, attempt]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   const repos = result.data.repos ?? [];
   const current = repo && repos.includes(repo) ? repo : repos[0];
@@ -66,5 +75,5 @@ export function useLedgerData(bridge: LedgerBridge, signedInAs: string | undefin
     [bridge, current],
   );
 
-  return { data: result.data, source: result.source, repo: current, setRepo, exporting, runExport };
+  return { data: result.data, source: result.source, repo: current, setRepo, loading, reason: result.source === 'sample' ? result.reason : undefined, reload, exporting, runExport };
 }

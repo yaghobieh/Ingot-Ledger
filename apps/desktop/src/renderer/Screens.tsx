@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SAMPLE, needsPlan, viewFor, type FindingState, type LedgerData, type RangeKey } from '@ingot-ledger/core';
-import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type ExportKind, type ExportStatus, type Include, type LocalePref, type NavKey, type ThemePref } from '@ingot-ledger/ui';
+import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type ExportKind, type ExportStatus, type Include, type LoadNotice, type LocalePref, type NavKey, type ThemePref } from '@ingot-ledger/ui';
 import type { Route } from './route';
 
 export interface ScreensProps {
@@ -18,10 +18,13 @@ export interface ScreensProps {
   onRepo?: (repo: string) => void;
   onExport?: (kind: ExportKind, includeSbom: boolean) => void;
   exporting?: ExportStatus;
+  /** Why the sample is shown, or that the first read is running; with a retry. */
+  notice?: LoadNotice;
+  onRetry?: () => void;
 }
 
 /** The four screens inside the shell. The choices (range, filter, include) live here so they survive moving between screens. */
-export function Screens({ route, account, onSignOut, theme, onTheme, localePref, onLocale, data: all = SAMPLE, repo, onRepo, onExport, exporting }: ScreensProps) {
+export function Screens({ route, account, onSignOut, theme, onTheme, localePref, onLocale, data: all = SAMPLE, repo, onRepo, onExport, exporting, notice, onRetry }: ScreensProps) {
   // Reports are for one repository; the overview and the licenses show them all.
   const data = route.page === 'reports' ? viewFor(all, repo) : all;
   const [range, setRange] = useState<RangeKey>('30d');
@@ -30,7 +33,7 @@ export function Screens({ route, account, onSignOut, theme, onTheme, localePref,
   const change = route.page === 'change' ? (data.changes.find((c) => c.id === route.id) ?? (route.id ? undefined : data.changes[0])) : undefined;
   const active: NavKey = route.page === 'change' && change ? 'changes' : route.page === 'licenses' ? 'licenses' : route.page === 'reports' ? 'reports' : 'overview';
   return (
-    <Shell active={active} org={data.org} chainOk={data.chainOk} account={account} onSignOut={onSignOut} theme={theme} onTheme={onTheme} localePref={localePref} onLocale={onLocale}>
+    <Shell active={active} org={data.org} chainOk={data.chainOk} account={account} onSignOut={onSignOut} theme={theme} onTheme={onTheme} localePref={localePref} onLocale={onLocale} notice={notice} onRetry={onRetry}>
       {route.page === 'change' && change ? <ChangeScreen change={change} /> : null}
       {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} real={!data.sample} checked={data.licenseChecked !== false} notIncluded={needsPlan(data.entitlements, 'licenseCheck')} /> : null}
       {route.page === 'reports' ? <ReportsScreen data={data} range={range} include={include} onInclude={(k, on) => setInclude({ ...include, [k]: on })} repo={repo} onRepo={onRepo} onExport={onExport ? (kind) => onExport(kind, include.sbom) : undefined} exporting={exporting} /> : null}

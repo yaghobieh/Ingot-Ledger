@@ -13,6 +13,17 @@ export const NAV: { key: NavKey; label: string; href: string }[] = [
   { key: 'reports', label: 'Reports', href: '#/reports' },
 ];
 
+/** What the banner above the page says about the data: it is being read, or why the sample is shown. */
+export type LoadNotice = 'loading' | 'signed_out' | 'flag_off' | 'plan' | 'unreachable' | 'error';
+
+const NOTICE: Partial<Record<LoadNotice, string>> = {
+  loading: 'Reading your records…',
+  flag_off: 'Ledger is not turned on for your account yet. You are seeing sample data.',
+  unreachable: 'The Ingot server could not be reached. You are seeing sample data.',
+  error: 'Your records could not be read. You are seeing sample data.',
+};
+const RETRY: LoadNotice[] = ['unreachable', 'error'];
+
 export interface ShellProps {
   active: NavKey;
   org: string;
@@ -26,11 +37,13 @@ export interface ShellProps {
   /** The language choice (System, English, Español, עברית) and its change; the switch shows when both are given. */
   localePref?: LocalePref;
   onLocale?: (pref: LocalePref) => void;
+  notice?: LoadNotice;
+  onRetry?: () => void;
   children: ReactNode;
 }
 
 /** The window of the app: the grey sidebar with the logo, the four places and the state of the record, and the page next to it. */
-export function Shell({ active, org, chainOk, account, onSignOut, theme, onTheme, localePref, onLocale, children }: ShellProps) {
+export function Shell({ active, org, chainOk, account, onSignOut, theme, onTheme, localePref, onLocale, notice, onRetry, children }: ShellProps) {
   const t = useT();
   const locale: Locale = useLocale();
   return (
@@ -74,7 +87,19 @@ export function Shell({ active, org, chainOk, account, onSignOut, theme, onTheme
           {chainOk ? t('Record intact') : t('Record broken')}
         </div>
       </nav>
-      <main className="lg-page">{children}</main>
+      <main className="lg-page" aria-busy={notice === 'loading' ? 'true' : undefined}>
+        {notice && NOTICE[notice] ? (
+          <p className="lg-banner" role="status">
+            {t(NOTICE[notice]!)}
+            {onRetry && RETRY.includes(notice) ? (
+              <button type="button" className="lg-banner__retry" onClick={onRetry}>
+                {t('Try again')}
+              </button>
+            ) : null}
+          </p>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }

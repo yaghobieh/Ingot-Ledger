@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE } from '@ingot-ledger/core';
-import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell } from '@ingot-ledger/ui';
+import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen } from '@ingot-ledger/ui';
 
 const noop = () => undefined;
 
@@ -167,5 +167,30 @@ describe('empty and keyboard states', () => {
   it('links and buttons show a focus ring for keyboard users', () => {
     const css = readFileSync(fileURLToPath(new URL('../src/styles.css', import.meta.url)), 'utf8');
     expect(css).toMatch(/a:focus-visible, button:focus-visible \{ outline: 2px solid var\(--accent\)/);
+  });
+});
+
+describe('what the person is told about the data (screen readers too)', () => {
+  const shell = (notice: Parameters<typeof Shell>[0]['notice'], onRetry?: () => void) => renderToStaticMarkup(<Shell active="overview" org="acme" chainOk notice={notice} onRetry={onRetry}><p>x</p></Shell>);
+  it('says that the records are being read, as a status, and marks the page busy', () => {
+    const html = shell('loading');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('Reading your records…');
+    expect(html).toContain('aria-busy="true"');
+  });
+  it('says why the sample is shown, and offers a retry only when trying again can help', () => {
+    expect(shell('flag_off')).toContain('Ledger is not turned on for your account yet.');
+    expect(shell('flag_off', noop)).not.toContain('Try again');
+    expect(shell('unreachable', noop)).toContain('The Ingot server could not be reached.');
+    expect(shell('unreachable', noop)).toContain('Try again');
+    expect(shell('error', noop)).toContain('Your records could not be read.');
+  });
+  it('says nothing when the records were read, when the plan note speaks for itself, or when signed out', () => {
+    for (const n of [undefined, 'plan', 'signed_out'] as const) expect(shell(n)).not.toContain('lg-banner');
+  });
+  it('the sign-in wait is announced and the button says it is busy', () => {
+    const html = renderToStaticMarkup(<SignInScreen busy onSignIn={noop} />);
+    expect(html).toMatch(/role="status"[^>]*>Finish the sign-in/);
+    expect(html).toContain('aria-busy="true"');
   });
 });
