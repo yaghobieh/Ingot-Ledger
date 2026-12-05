@@ -327,3 +327,20 @@ describe('the Reports preview matches the report (IDEA-1483)', () => {
     expect(h).not.toContain('0 repositories');
   });
 });
+
+describe('a change shows its own license findings (IDEA-1488)', () => {
+  const change = SAMPLE.changes[0]!;
+  const f = (id: string, over: Record<string, unknown> = {}) => ({ id, title: change.title, repo: change.repo, path: `src/${id}.ts`, changeId: change.id, license: 'GPL-3.0-only', match: 100, source: 'declared in the file header', state: 'open' as const, ...over });
+  it('lists them with the reason and the state', () => {
+    const html = renderToStaticMarkup(<ChangeScreen change={change} findings={[f('a'), f('b', { license: 'MPL-2.0', state: 'accepted' })]} />);
+    expect(html).toContain('License findings');
+    expect(html).toContain('src/a.ts');
+    expect(html).toContain('declared in the file header');
+    expect(html).toContain('Blocks release');
+    expect(html).toContain('Accepted');
+  });
+  it('shows no empty list when there are none', () => {
+    expect(renderToStaticMarkup(<ChangeScreen change={change} findings={[]} />)).not.toContain('License findings');
+    expect(renderToStaticMarkup(<ChangeScreen change={change} />)).not.toContain('License findings');
+  });
+});
