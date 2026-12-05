@@ -7,6 +7,7 @@ export default defineConfig({
   esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
+      '@ingot-ledger/core/report': fileURLToPath(new URL('./packages/core/src/report.ts', import.meta.url)),
       '@ingot-ledger/core': src('core'),
       '@ingot-ledger/ui': src('ui'),
     },

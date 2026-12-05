@@ -1,4 +1,4 @@
-import type { ChangeStatus, LedgerChange, LedgerData } from './model.js';
+import type { ChangeStatus, LedgerChange, LedgerData, ReportScope } from './model.js';
 
 /**
  * Records of ingot-server (IDEA-1418) as the screens show them. Pure, so it also runs in the main process and in tests.
@@ -118,22 +118,35 @@ export function buildLedgerData(input: BuildInput): LedgerData {
     for (const group of byChange.values()) changes.push(toChange(repo, group, input.now));
   }
   changes.sort((a, b) => a.ageDays - b.ageDays || b.id.localeCompare(a.id));
-  const withRecords = input.repos.filter((r) => r.records.length > 0);
-  const head = withRecords.length === 1 ? withRecords[0]!.records[withRecords[0]!.records.length - 1]!.hash : undefined;
-  const times = withRecords.flatMap((r) => r.records.map((x) => new Date(x.ts).getTime())).filter((t) => !Number.isNaN(t));
   const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
-  return {
-    org: input.org,
-    chainOk: input.repos.every((r) => r.chainOk),
-    changes,
-    findings: [],
-    report: {
-      repo: input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`,
+  const scope = (repo: string, list: readonly RepoRecords[]): ReportScope => {
+    const withRecords = list.filter((r) => r.records.length > 0);
+    const head = withRecords.length === 1 ? withRecords[0]!.records[withRecords[0]!.records.length - 1]!.hash : undefined;
+    const times = withRecords.flatMap((r) => r.records.map((x) => new Date(x.ts).getTime())).filter((t) => !Number.isNaN(t));
+    return {
+      repo,
       release: input.release ?? 'unreleased',
       period: times.length ? `${day(Math.min(...times))} to ${day(Math.max(...times))}` : 'No records yet',
       signedBy: input.signedBy ?? 'not signed yet',
       integrity: head ? `${head.slice(0, 4)}…${head.slice(-4)}` : 'several chains',
       components: input.components ?? 0,
-    },
+    };
   };
+  return {
+    org: input.org,
+    repos: input.repos.map((r) => r.repo),
+    reports: Object.fromEntries(input.repos.map((r) => [r.repo, scope(r.repo, [r])])),
+    licenseChecked: false,
+    chainOk: input.repos.every((r) => r.chainOk),
+    changes,
+    findings: [],
+    report: scope(input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`, input.repos),
+  };
+}
+
+/** The data for one repository: its changes and its own report scope. Data without per-repo reports (the sample) is returned as it is. */
+export function viewFor(data: LedgerData, repo: string | undefined): LedgerData {
+  const report = repo ? data.reports?.[repo] : undefined;
+  if (!repo || !report) return data;
+  return { ...data, changes: data.changes.filter((c) => c.repo === repo), findings: data.findings.filter((f) => f.repo === repo), report };
 }

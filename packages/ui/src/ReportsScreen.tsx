@@ -13,22 +13,38 @@ const OPTIONS: { key: IncludeKey; title: string; sub: string }[] = [
   { key: 'integrity', title: 'Proof of integrity', sub: 'Anyone can check nothing changed' },
 ];
 
+export type ExportKind = 'sbom' | 'report';
+
+export interface ExportStatus {
+  busy: boolean;
+  /** What happened last, in plain words. */
+  message?: string;
+  error?: boolean;
+}
+
 export interface ReportsScreenProps {
   data: LedgerData;
   range: RangeKey;
   include: Include;
   onInclude: (key: IncludeKey, on: boolean) => void;
+  /** The repository the downloads are for (real data with several repositories). */
+  repo?: string;
+  onRepo?: (repo: string) => void;
+  /** Without it the downloads stay off (the preview and the tests). */
+  onExport?: (kind: ExportKind) => void;
+  exporting?: ExportStatus;
 }
 
 /** A signed record for audits, customers and due diligence: what goes in, and a preview of the first page. */
-export function ReportsScreen({ data, range, include, onInclude }: ReportsScreenProps) {
+export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, onExport, exporting }: ReportsScreenProps) {
   const r = data.report;
+  const canExport = Boolean(onExport) && !data.sample && !exporting?.busy && (data.repos?.length ?? 0) > 0;
   const s = overviewStats(inRange(data.changes, range), data.findings);
   const cells: [string, string, boolean][] = [
     ['AI changes', String(s.changes), include.records],
     ['Reviewed', `${s.reviewedPct}%`, include.records],
-    ['License flags', String(s.openFlags), include.licenses],
-    ['Components', String(r.components), include.sbom],
+    ['License flags', data.licenseChecked === false ? '—' : String(s.openFlags), include.licenses],
+    ['Components', r.components === 0 && !data.sample ? '—' : String(r.components), include.sbom],
   ];
   return (
     <>
@@ -41,7 +57,20 @@ export function ReportsScreen({ data, range, include, onInclude }: ReportsScreen
       <div className="lg-report">
         <div className="lg-report__form">
           <Group title="Scope">
-            <FactRow label="Repository" value={r.repo} />
+            {data.repos && data.repos.length > 1 && onRepo ? (
+              <label className="lg-toggle">
+                <span className="lg-row__title">Repository</span>
+                <select aria-label="Repository" value={repo ?? data.repos[0]} onChange={(e) => onRepo(e.target.value)}>
+                  {data.repos.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <FactRow label="Repository" value={r.repo} />
+            )}
             <FactRow label="Release" value={r.release} />
           </Group>
           <Group title="Include">
@@ -59,17 +88,23 @@ export function ReportsScreen({ data, range, include, onInclude }: ReportsScreen
             ))}
           </Group>
           <div className="lg-actions">
-            <button type="button" className="lg-button" disabled>
+            <button type="button" className="lg-button" disabled title="PDF needs the report engine">
               Download PDF
             </button>
-            <button type="button" className="lg-button lg-button--quiet" disabled>
-              JSON
+            <button type="button" className="lg-button lg-button--quiet" disabled={!canExport} onClick={() => onExport?.('report')}>
+              {exporting?.busy ? 'Working…' : 'Signed report'}
             </button>
-            <button type="button" className="lg-button lg-button--quiet" disabled>
+            <button type="button" className="lg-button lg-button--quiet" disabled={!canExport} onClick={() => onExport?.('sbom')}>
               SBOM
             </button>
           </div>
-          {data.sample ? <p className="lg-note">Downloads arrive with the report engine. This is a preview with sample data.</p> : null}
+          {data.sample ? <p className="lg-note">Downloads need real records. This is a preview with sample data.</p> : null}
+          {!data.sample ? <p className="lg-note">The report is signed with a key kept on this computer. It shows the file was not changed after it was saved, not who saved it.</p> : null}
+          {exporting?.message ? (
+            <p className="lg-note" role={exporting.error ? 'alert' : 'status'}>
+              {exporting.message}
+            </p>
+          ) : null}
         </div>
         <div className="lg-paper-wrap">
           <div className="lg-paper" aria-label="Report preview">

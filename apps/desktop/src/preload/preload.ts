@@ -7,6 +7,9 @@ export const PRELOAD_CHANNELS = {
   authStatus: 'auth:status',
   signIn: 'auth:sign-in',
   signOut: 'auth:sign-out',
+  dataLoad: 'ledger:load',
+  exportSbom: 'ledger:export-sbom',
+  exportReport: 'ledger:export-report',
 } as const;
 export const PRELOAD_EVENTS = { authChanged: 'auth:changed' } as const;
 const IPC = PRELOAD_CHANNELS;
@@ -22,6 +25,11 @@ const bridge: LedgerBridge = {
       ipcRenderer.on(PRELOAD_EVENTS.authChanged, handler);
       return () => ipcRenderer.removeListener(PRELOAD_EVENTS.authChanged, handler);
     },
+  },
+  data: {
+    load: () => ipcRenderer.invoke(IPC.dataLoad),
+    exportSbom: (repo) => ipcRenderer.invoke(IPC.exportSbom, repo),
+    exportReport: (request) => ipcRenderer.invoke(IPC.exportReport, request),
   },
   platform: process.platform,
   version: process.env.npm_package_version ?? '1.0.0',
