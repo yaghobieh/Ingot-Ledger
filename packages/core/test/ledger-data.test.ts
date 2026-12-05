@@ -133,3 +133,14 @@ describe('license checks in buildLedgerData (IDEA-1474)', () => {
     expect(build([{ changeId: 'chg-99', findings: [f('x.ts')] }]).findings).toEqual([]);
   });
 });
+
+describe('the report scope with nothing to report (IDEA-1483)', () => {
+  it('no repository: no repository name and no "several chains"', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [] });
+    expect(d.report).toMatchObject({ repo: '', period: 'No records yet', integrity: '—' });
+  });
+  it('two repositories with records still say several chains', () => {
+    const d = buildLedgerData({ org: 'a', now: NOW, repos: [{ repo: 'a/b', chainOk: true, records: [rec({ seq: 1 })] }, { repo: 'a/c', chainOk: true, records: [rec({ seq: 1 })] }] });
+    expect(d.report.integrity).toBe('several chains');
+  });
+});

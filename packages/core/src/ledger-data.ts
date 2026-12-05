@@ -160,7 +160,8 @@ export function buildLedgerData(input: BuildInput): LedgerData {
       release: input.release ?? 'unreleased',
       period: times.length ? `${day(Math.min(...times))} to ${day(Math.max(...times))}` : 'No records yet',
       signedBy: input.signedBy ?? 'not signed yet',
-      integrity: head ? `${head.slice(0, 4)}…${head.slice(-4)}` : 'several chains',
+      // Nothing to point at with no record; several chains have no single head.
+      integrity: head ? `${head.slice(0, 4)}…${head.slice(-4)}` : withRecords.length === 0 ? '—' : 'several chains',
       components: input.components ?? 0,
     };
   };
@@ -175,7 +176,7 @@ export function buildLedgerData(input: BuildInput): LedgerData {
     ...(unmarked > 0 ? { unmarkedReviews: unmarked } : {}),
     changes,
     findings,
-    report: scope(input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`, input.repos),
+    report: scope(input.repos.length === 0 ? '' : input.repos.length === 1 ? input.repos[0]!.repo : `${input.repos.length} repositories`, input.repos),
   };
 }
 
