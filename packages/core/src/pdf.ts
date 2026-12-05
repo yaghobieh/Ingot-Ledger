@@ -14,7 +14,7 @@ export interface PdfReport {
     period: string;
     createdAt: string;
     chain: { head: string; records: number; firstSeq: number; lastSeq: number };
-    counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number };
+    counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number; unmarkedReviews?: number };
     files: { name: string; sha256: string }[];
   };
   bodyHash: string;
@@ -120,6 +120,7 @@ function layout(report: PdfReport, records: readonly PdfRecord[]): Line[] {
 
   head('What the record holds');
   pair('AI changes', String(body.counts.changes));
+  if (body.counts.unmarkedReviews) pair('Reviewed, not counted as AI-made', `${body.counts.unmarkedReviews} (no Ingot agent marker; they are in the records below)`);
   pair('Reviewed by a person', `${body.counts.reviewed} of ${body.counts.changes}`);
   pair('Open license flags', body.counts.openLicenseFlags === null ? 'not checked (the license check did not run)' : String(body.counts.openLicenseFlags));
   pair('Components in the SBOM', String(body.counts.components));

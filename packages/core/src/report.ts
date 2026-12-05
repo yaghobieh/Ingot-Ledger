@@ -89,7 +89,7 @@ export interface ReportBody {
   /** Last record of the chain at the time of the report, and how many records it covers. */
   chain: { head: string; records: number; firstSeq: number; lastSeq: number };
   /** `openLicenseFlags` is null when the license check was not run: a report must not say "0 flags" about something nobody checked. */
-  counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number };
+  counts: { changes: number; reviewed: number; openLicenseFlags: number | null; components: number; unlicensed: number; /** Reviewed changes with no Ingot agent marker, left out of `changes` (IDEA-1441). Present only when there are some, so older reports read the same. */ unmarkedReviews?: number };
   /** SHA-256 of each exported file (the SBOMs), so the report vouches for them. */
   files: { name: string; sha256: string }[];
 }
