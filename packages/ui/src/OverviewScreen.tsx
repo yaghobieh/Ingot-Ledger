@@ -1,6 +1,6 @@
-import { TIER_LABEL, CHANGE_STATUS, RANGES, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
-import { ChainWarning, Chevron, Group, Segmented, Status, metaOf } from './parts';
-import { tChangeTitle, useT } from './i18n';
+import { TIER_LABEL, RANGES, inRange, overviewStats, type LedgerData, type RangeKey } from '@ingot-ledger/core';
+import { ChainWarning, ChangeRow, Group, Segmented } from './parts';
+import { useT } from './i18n';
 
 export interface OverviewScreenProps {
   data: LedgerData;
@@ -60,21 +60,9 @@ export function OverviewScreen({ data, range, onRange }: OverviewScreenProps) {
               : t('No AI changes in this range.')}
           </div>
         ) : null}
-        {changes.map((c) => {
-          const st = CHANGE_STATUS[c.status];
-          return (
-            <a key={c.id} className="lg-row" href={`#/changes/${c.id}`}>
-              <div className="lg-row__main">
-                <div className="lg-row__title">{tChangeTitle(t, c.title)}</div>
-                <div className="lg-row__meta">{metaOf(t, c)}</div>
-              </div>
-              <div className="lg-row__end">
-                <Status tone={st.tone} label={t(st.label)} />
-                <Chevron />
-              </div>
-            </a>
-          );
-        })}
+        {changes.map((c) => (
+          <ChangeRow key={c.id} change={c} t={t} />
+        ))}
       </Group>
     </>
   );

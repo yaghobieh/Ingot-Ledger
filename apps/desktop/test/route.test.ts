@@ -6,7 +6,7 @@ describe('parseRoute', () => {
     ['', { page: 'overview' }],
     ['#/overview', { page: 'overview' }],
     ['#/whatever', { page: 'overview' }],
-    ['#/changes', { page: 'change' }],
+    ['#/changes', { page: 'changes' }],
     ['#/changes/c412', { page: 'change', id: 'c412' }],
     ['#/changes/a%20b', { page: 'change', id: 'a b' }],
     ['#/licenses', { page: 'licenses' }],

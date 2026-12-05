@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { LedgerChange, Tone } from '@ingot-ledger/core';
-import type { T } from './i18n';
+import { CHANGE_STATUS, type LedgerChange, type Tone } from '@ingot-ledger/core';
+import { tChangeTitle, type T } from './i18n';
 
 export function StatusDot({ tone }: { tone: Tone }) {
   return <span className={`lg-dot lg-dot--${tone}`} aria-hidden="true" />;
@@ -58,6 +58,23 @@ export function ChainWarning({ repos, t }: { repos: readonly string[] | undefine
     <p className="lg-note lg-note--alert" role="alert">
       {t('The record chain is broken in {repos}. A report cannot be signed for a broken chain.', { repos: repos.join(', ') })}
     </p>
+  );
+}
+
+/** One change in a list: its title, the grey line, its state, and a link to its record. */
+export function ChangeRow({ change: c, t }: { change: LedgerChange; t: T }) {
+  const st = CHANGE_STATUS[c.status];
+  return (
+    <a className="lg-row" href={`#/changes/${c.id}`}>
+      <div className="lg-row__main">
+        <div className="lg-row__title">{tChangeTitle(t, c.title)}</div>
+        <div className="lg-row__meta">{metaOf(t, c)}</div>
+      </div>
+      <div className="lg-row__end">
+        <Status tone={st.tone} label={t(st.label)} />
+        <Chevron />
+      </div>
+    </a>
   );
 }
 

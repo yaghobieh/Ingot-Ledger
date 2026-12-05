@@ -122,6 +122,9 @@ export const ROWS: readonly Row[] = [
   ['Sign-in took too long. Try again.', 'El inicio de sesión tardó demasiado. Inténtalo de nuevo.', 'הכניסה לקחה יותר מדי זמן. נסו שוב.'],
   ['Sign-in did not finish. Try again.', 'El inicio de sesión no terminó. Inténtalo de nuevo.', 'הכניסה לא הושלמה. נסו שוב.'],
   ['Opening Ledger…', 'Abriendo Ledger…', 'פותח את Ledger…'],
+  ['Every AI-made change in your record, newest first.', 'Cada cambio hecho con IA en tu registro, del más reciente al más antiguo.', 'כל שינוי שנעשה בבינה מלאכותית ברשומה שלך, מהחדש לישן.'],
+  ['All changes', 'Todos los cambios', 'כל השינויים'],
+  ['All changes · sample data', 'Todos los cambios · datos de ejemplo', 'כל השינויים · נתוני דוגמה'],
   // Empty and missing
   ['Skip to content', 'Saltar al contenido', 'דילוג לתוכן'],
   ['No changes yet', 'Todavía no hay cambios', 'עדיין אין שינויים'],

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SAMPLE, needsPlan, viewFor, type FindingState, type LedgerData, type RangeKey } from '@ingot-ledger/core';
-import { ChangeMissing, ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type ExportKind, type ExportStatus, type Include, type LoadNotice, type LocalePref, type NavKey, type ThemePref, useT } from '@ingot-ledger/ui';
+import { ChangeMissing, ChangeScreen, ChangesScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, type ExportKind, type ExportStatus, type Include, type LoadNotice, type LocalePref, type NavKey, type ThemePref, useT } from '@ingot-ledger/ui';
 import type { Route } from './route';
 
 const NAV_LABEL: Record<NavKey, string> = { overview: 'Overview', changes: 'Changes', licenses: 'Licenses', reports: 'Reports' };
@@ -35,8 +35,8 @@ export function Screens({ route, account, onSignOut, theme, onTheme, localePref,
   const [range, setRange] = useState<RangeKey>('30d');
   const [filter, setFilter] = useState<FindingState>('open');
   const [include, setInclude] = useState<Include>(DEFAULT_INCLUDE);
-  const change = route.page === 'change' ? (data.changes.find((c) => c.id === route.id) ?? (route.id ? undefined : data.changes[0])) : undefined;
-  const active: NavKey = route.page === 'change' ? 'changes' : route.page === 'licenses' ? 'licenses' : route.page === 'reports' ? 'reports' : 'overview';
+  const change = route.page === 'change' ? data.changes.find((c) => c.id === route.id) : undefined;
+  const active: NavKey = route.page === 'change' || route.page === 'changes' ? 'changes' : route.page === 'licenses' ? 'licenses' : route.page === 'reports' ? 'reports' : 'overview';
   const t = useT();
   const first = useRef(true);
   // Screen readers: the window title names the page, and moving to another page moves the focus to it (not on the first draw).
@@ -47,6 +47,7 @@ export function Screens({ route, account, onSignOut, theme, onTheme, localePref,
   }, [active, route.page === 'change' ? route.id : undefined, t]);
   return (
     <Shell active={active} org={data.org} chainOk={data.chainOk} account={account} onSignOut={onSignOut} theme={theme} onTheme={onTheme} localePref={localePref} onLocale={onLocale} notice={notice} onRetry={onRetry}>
+      {route.page === 'changes' ? <ChangesScreen data={data} /> : null}
       {route.page === 'change' ? change ? <ChangeScreen change={change} /> : <ChangeMissing empty={data.changes.length === 0} /> : null}
       {route.page === 'licenses' ? <LicensesScreen findings={data.findings} filter={filter} onFilter={setFilter} real={!data.sample} checked={data.licenseChecked !== false} notIncluded={needsPlan(data.entitlements, 'licenseCheck')} /> : null}
       {route.page === 'reports' ? <ReportsScreen data={data} range={range} include={include} onInclude={(k, on) => setInclude({ ...include, [k]: on })} repo={repo} onRepo={onRepo} onExport={onExport ? (kind) => onExport(kind, include.sbom) : undefined} exporting={exporting} onReveal={onReveal} platform={platform} /> : null}

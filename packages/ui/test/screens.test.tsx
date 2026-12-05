@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE } from '@ingot-ledger/core';
-import { ChangeMissing, ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen, SplashScreen } from '@ingot-ledger/ui';
+import { ChangeMissing, ChangeScreen, ChangesScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen, SplashScreen } from '@ingot-ledger/ui';
 
 const noop = () => undefined;
 
@@ -243,5 +243,20 @@ describe('a broken chain is said loudly', () => {
       expect(html).toMatch(/role="alert"[^>]*>The record chain is broken in acme\/api\./);
     }
     expect(renderToStaticMarkup(<OverviewScreen data={SAMPLE} range="all" onRange={noop} />)).not.toContain('record chain is broken');
+  });
+});
+
+describe('the Changes page lists every change', () => {
+  it('shows all of them whatever their age, newest first as given, with links to their records', () => {
+    const old = { ...SAMPLE, changes: SAMPLE.changes.map((c, i) => ({ ...c, ageDays: i * 400 })) };
+    const html = renderToStaticMarkup(<ChangesScreen data={old} />);
+    for (const c of SAMPLE.changes) expect(html).toContain(`href="#/changes/${c.id}"`);
+    expect(html).toContain('All changes · sample data');
+  });
+  it('says when nothing is recorded, and names a broken chain', () => {
+    const none = { ...SAMPLE, sample: false, changes: [], brokenRepos: ['acme/api'] };
+    const html = renderToStaticMarkup(<ChangesScreen data={none} />);
+    expect(html).toContain('No changes yet');
+    expect(html).toContain('record chain is broken in acme/api');
   });
 });
