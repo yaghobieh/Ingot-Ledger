@@ -1,0 +1,111 @@
+{
+  "report": {
+    "body": {
+      "version": 1,
+      "repo": "acme/shop",
+      "release": "unreleased",
+      "period": "2026-12-01 to 2026-12-05",
+      "createdAt": "2026-12-05T10:00:00.000Z",
+      "chain": {
+        "head": "8ce5c79f21390728286a17acc8a46c1385c2afa08917e96dba3d54ed9615e6c8",
+        "records": 3,
+        "firstSeq": 1,
+        "lastSeq": 3
+      },
+      "counts": {
+        "changes": 2,
+        "reviewed": 0,
+        "openLicenseFlags": null,
+        "components": 0,
+        "unlicensed": 0,
+        "unmarkedReviews": 1
+      },
+      "files": [
+        {
+          "name": "a.json",
+          "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+        }
+      ],
+      "signedWith": "ingot_server"
+    },
+    "bodyHash": "a5d2f38036f7582664b5bae1d8d900601edfb32257e8ec8be8f513946511313c",
+    "alg": "Ed25519",
+    "signature": "cu2xzIYhITr5BQXo16+QmPORsk0zPmwpcPiSa/6loqui6v/Gvvr13yL6btPHQ9MjxhgulKpddOgu9EAOdwfKBA==",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAqAwCAIKZbDBp8uvjTrpqXwDlGRfFY1jXBtZyp95VFDw=\n-----END PUBLIC KEY-----\n",
+    "keyId": "72ec78dca0dce876"
+  },
+  "records": [
+    {
+      "id": "1",
+      "ownerId": "11111111-1111-4111-8111-111111111111",
+      "repo": "acme/shop",
+      "seq": 1,
+      "ts": "2026-12-05T10:50:46.726Z",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "source": "ingot_review",
+      "changeId": "pr-1",
+      "model": "Blaze",
+      "modelRevision": "",
+      "agent": "Ingot Review",
+      "agentVersion": "1",
+      "promptHash": "abababababababababababababababababababababababababababababababab",
+      "contextFiles": [],
+      "edits": [],
+      "reviewer": "",
+      "approver": "",
+      "commit": "",
+      "prUrl": "",
+      "aiMade": true,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "10ba863e4f08381dbb098b18e449780b4936887801baf27128e9df5d27bf9a5f"
+    },
+    {
+      "id": "2",
+      "ownerId": "11111111-1111-4111-8111-111111111111",
+      "repo": "acme/shop",
+      "seq": 2,
+      "ts": "2026-12-05T10:50:46.731Z",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "source": "ingot_review",
+      "changeId": "pr-2",
+      "model": "Blaze",
+      "modelRevision": "",
+      "agent": "Ingot Review",
+      "agentVersion": "1",
+      "promptHash": "abababababababababababababababababababababababababababababababab",
+      "contextFiles": [],
+      "edits": [],
+      "reviewer": "",
+      "approver": "",
+      "commit": "",
+      "prUrl": "",
+      "aiMade": false,
+      "prevHash": "10ba863e4f08381dbb098b18e449780b4936887801baf27128e9df5d27bf9a5f",
+      "hash": "d803c821acf200dd936734f1a0046cfb0d886e43623b6a5edba6df3bf6dfe9bd"
+    },
+    {
+      "id": "3",
+      "ownerId": "11111111-1111-4111-8111-111111111111",
+      "repo": "acme/shop",
+      "seq": 3,
+      "ts": "2026-12-05T10:50:46.733Z",
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "source": "ingot_review",
+      "changeId": "pr-3",
+      "model": "Blaze",
+      "modelRevision": "",
+      "agent": "Ingot Review",
+      "agentVersion": "1",
+      "promptHash": "abababababababababababababababababababababababababababababababab",
+      "contextFiles": [],
+      "edits": [],
+      "reviewer": "",
+      "approver": "",
+      "commit": "",
+      "prUrl": "",
+      "aiMade": true,
+      "prevHash": "d803c821acf200dd936734f1a0046cfb0d886e43623b6a5edba6df3bf6dfe9bd",
+      "hash": "8ce5c79f21390728286a17acc8a46c1385c2afa08917e96dba3d54ed9615e6c8"
+    }
+  ]
+}

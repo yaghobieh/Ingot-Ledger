@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHAIN_GENESIS, canonicalJson, chainSummary, fileDigest, generateSigningKey, recordHash, signReport, verifyChain, verifyReport, type ChainRecord, type ReportBody } from '../src/report.js';
 
@@ -88,5 +89,22 @@ describe('aiMade in the hash', () => {
     expect(hash).not.toBe(r!.hash);
     expect(verifyChain([{ ...human, hash }]).ok).toBe(true);
     expect(verifyChain([{ ...human, aiMade: true, hash }]).ok).toBe(false);
+  });
+});
+
+describe('a report signed by the real ingot-server code (IDEA-1447)', () => {
+  // Made once by ingot-server's signReportBody over three real records (one with aiMade false), with a throwaway test key. Two code bases,
+  // one format: if either side changes canonical JSON, the record hash or the signing, this stops verifying.
+  const golden = JSON.parse(readFileSync(new URL('./fixtures/server-signed-report.json', import.meta.url), 'utf8')) as { report: SignedReport; records: ChainRecord[] };
+  it('verifies offline with its own public key and with the records', () => {
+    expect(golden.records.some((r) => r.aiMade === false)).toBe(true);
+    expect(verifyChain(golden.records)).toEqual({ ok: true, checked: 3 });
+    expect(verifyReport(golden.report, { records: golden.records })).toEqual({ ok: true, problems: [] });
+    expect(golden.report.body.signedWith).toBe('ingot_server');
+  });
+  it('a changed body, a wrong key id or a changed record is caught', () => {
+    expect(verifyReport({ ...golden.report, body: { ...golden.report.body, counts: { ...golden.report.body.counts, changes: 99 } } }).problems).toContain('body_changed');
+    expect(verifyReport(golden.report, { trustedKeyId: 'ffffffffffffffff' }).problems).toContain('key_mismatch');
+    expect(verifyReport(golden.report, { records: golden.records.map((r, i) => (i === 1 ? { ...r, aiMade: true } : r)) }).problems).toContain('chain_broken');
   });
 });

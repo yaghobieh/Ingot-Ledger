@@ -1,5 +1,5 @@
 import type { ExportResult, LoadResult } from '../shared/ipc';
-import { runExportReport, runExportSbom, type Dialogs, type SigningKeyStore } from './exports';
+import { runExportReport, runExportSbom, type Dialogs, type ReportSigner } from './exports';
 import type { LedgerHandlers } from './ipc';
 import type { LedgerApi } from './ledger-api';
 
@@ -14,7 +14,7 @@ export interface LedgerMainDeps {
   /** The signed-in account's label (the email), if any. */
   account: () => Promise<string | undefined>;
   dialogs: Dialogs;
-  keys: SigningKeyStore;
+  signer: ReportSigner;
   now?: () => number;
 }
 
@@ -25,10 +25,10 @@ export interface LedgerMainDeps {
 export function createLedgerHandlers(deps: LedgerMainDeps): LedgerHandlers {
   const now = deps.now ?? Date.now;
   let last: LoadResult['source'] = 'sample';
-  const common = () => ({ dialogs: deps.dialogs, api: deps.api, keys: deps.keys, now, isSample: () => last === 'sample' });
+  const common = () => ({ dialogs: deps.dialogs, api: deps.api, signer: deps.signer, now, isSample: () => last === 'sample' });
   return {
     async load() {
-      const result = await deps.api.load({ org: orgLabel(await deps.account()), now: now(), signedBy: 'a local key' });
+      const result = await deps.api.load({ org: orgLabel(await deps.account()), now: now(), signedBy: deps.signer.kind === 'own_key' ? 'your own key' : 'the Ingot account service' });
       last = result.source;
       return result;
     },

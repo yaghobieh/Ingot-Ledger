@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { IngotAccountClient } from './auth';
 import { APP_NAME, aboutOptions, buildMenuTemplate } from './branding';
-import { SigningKeyStore } from './exports';
+import { chooseSigner } from './exports';
 import { registerIpc } from './ipc';
 import { LedgerApi } from './ledger-api';
 import { createLedgerHandlers } from './ledger-main';
@@ -80,8 +80,9 @@ app.whenReady().then(() => {
   const accountClient = new IngotAccountClient({ portalUrl: process.env.INGOT_PORTAL_URL, serverUrl: process.env.INGOT_SERVER_URL });
   const account = new AccountSession(accountClient, new SharedSessionStore(), (url) => shell.openExternal(url));
   // Records come from ingot-server with the same account. They are read only when the server has Ledger turned on for it; otherwise the sample stays.
+  const ledgerApi = new LedgerApi({ baseUrl: accountClient.serverUrl, token: () => account.accessToken(), fetch });
   const ledger = createLedgerHandlers({
-    api: new LedgerApi({ baseUrl: accountClient.serverUrl, token: () => account.accessToken(), fetch }),
+    api: ledgerApi,
     account: async () => (await account.status()).account,
     dialogs: {
       async pickLockfiles() {
@@ -93,7 +94,8 @@ app.whenReady().then(() => {
         return r.canceled ? undefined : r.filePaths[0];
       },
     },
-    keys: new SigningKeyStore(join(app.getPath('userData'), 'signing-key.pem')),
+    // Reports are signed by the Ingot account service; a customer's own key file is an enterprise option, off unless LEDGER_OWN_SIGNING_KEY_FILE is set.
+    signer: chooseSigner(process.env, ledgerApi),
   });
   registerIpc(ipcMain, { session: account, ledger, isTrusted });
   let win = createWindow();

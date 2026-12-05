@@ -1,5 +1,5 @@
 import { SAMPLE, buildLedgerData, type RepoRecords } from '@ingot-ledger/core';
-import { verifyChain, type ChainRecord } from '@ingot-ledger/core/report';
+import { verifyChain, type ChainRecord, type ReportBody } from '@ingot-ledger/core/report';
 import type { LoadResult } from '../shared/ipc';
 
 /** Page size asked of the server (its maximum). */
@@ -21,6 +21,21 @@ export interface LedgerHttp {
 /** The `ledger` flag is off for this account (the server answers 404 on every ledger route). */
 export class FlagOffError extends Error {}
 export class SignedOutError extends Error {}
+/** The server refused to sign; `code` is its error code (signing_not_configured, chain_changed, chain_broken, ...). */
+export class SignRefusedError extends Error {
+  constructor(readonly code: string, readonly status: number) {
+    super(code);
+  }
+}
+
+/** What the server answers to a signing request. */
+export interface ServerSignature {
+  bodyHash: string;
+  alg: string;
+  signature: string;
+  publicKey: string;
+  keyId: string;
+}
 
 /** Reads the records of the signed-in account from ingot-server (IDEA-1418). */
 export class LedgerApi {
@@ -34,6 +49,27 @@ export class LedgerApi {
     if (res.status === 404) throw new FlagOffError();
     if (!res.ok) throw new Error(`The server answered ${res.status}.`);
     return (await res.json()) as T;
+  }
+
+  /** Asks the Ingot account service to sign a report body (IDEA-1447). The key never leaves the server. */
+  async sign(repo: string, body: ReportBody): Promise<ServerSignature> {
+    const token = await this.http.token();
+    if (!token) throw new SignedOutError();
+    const res = await this.http.fetch(`${this.http.baseUrl}/v1/ledger/sign`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ repo, body }),
+      signal: AbortSignal.timeout(this.http.timeoutMs ?? 15_000),
+    });
+    if (res.status === 401) throw new SignedOutError();
+    if (res.status === 404) throw new FlagOffError();
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: unknown };
+      throw new SignRefusedError(typeof err.error === 'string' ? err.error : 'error', res.status);
+    }
+    const sig = (await res.json()) as Partial<ServerSignature>;
+    if (typeof sig.bodyHash !== 'string' || typeof sig.signature !== 'string' || typeof sig.publicKey !== 'string' || typeof sig.keyId !== 'string' || typeof sig.alg !== 'string') throw new Error('The server answered with an unusable signature.');
+    return sig as ServerSignature;
   }
 
   /** The repositories that have records. */
