@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE } from '@ingot-ledger/core';
@@ -148,5 +150,22 @@ describe('plans on the screens (IDEA-1450)', () => {
   it('Bronze: the overview says the sample is a preview and from which plan recording starts', () => {
     const h = renderToStaticMarkup(<OverviewScreen data={{ ...SAMPLE, entitlements: { ...base, tier: 'preview', label: 'Bronze' } }} range="30d" onRange={noop} />);
     expect(h).toContain('Your plan (Bronze) shows a preview with sample data. Recording your AI changes is included from Silver.');
+  });
+});
+
+describe('empty and keyboard states', () => {
+  const real = { ...SAMPLE, sample: false, changes: [], repos: [], findings: [] };
+  it('a real account with no records yet is told where records come from, not "no AI changes in this range"', () => {
+    const html = renderToStaticMarkup(<OverviewScreen data={real} range="30d" onRange={noop} />);
+    expect(html).toContain('Nothing is recorded yet.');
+    expect(html).toContain('role="status"');
+    expect(renderToStaticMarkup(<OverviewScreen data={{ ...real, repos: ['acme/shop'] }} range="30d" onRange={noop} />)).toContain('No AI changes in this range.');
+  });
+  it('the reports screen says why downloads are off when there are no records', () => {
+    expect(renderToStaticMarkup(<ReportsScreen data={real} range="30d" include={DEFAULT_INCLUDE} onInclude={noop} onExport={noop} />)).toContain('There are no records to export yet.');
+  });
+  it('links and buttons show a focus ring for keyboard users', () => {
+    const css = readFileSync(fileURLToPath(new URL('../src/styles.css', import.meta.url)), 'utf8');
+    expect(css).toMatch(/a:focus-visible, button:focus-visible \{ outline: 2px solid var\(--accent\)/);
   });
 });
