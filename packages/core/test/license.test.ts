@@ -91,3 +91,15 @@ describe('checkFiles and worstAction', () => {
     expect(worstAction([])).toBe('ok');
   });
 });
+
+import { licenseText } from '../src/license.js';
+describe('licenseText', () => {
+  it('tells an id, an expression and free text apart', () => {
+    expect(licenseText('apache 2.0')).toEqual({ kind: 'id', value: 'Apache-2.0' });
+    expect(licenseText('mit')).toEqual({ kind: 'id', value: 'MIT' });
+    expect(licenseText('(MIT OR Apache-2.0)').kind).toBe('expression');
+    expect(licenseText('GPL-2.0-only WITH Classpath-exception-2.0').kind).toBe('expression');
+    expect(licenseText('MIT OR Not-A-License').kind).toBe('other');
+    expect(licenseText('Some Custom License v2').kind).toBe('other');
+  });
+});

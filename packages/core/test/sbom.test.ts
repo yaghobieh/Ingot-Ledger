@@ -66,3 +66,26 @@ describe('duplicates', () => {
     expect(lodash[0].properties).toBeDefined();
   });
 });
+
+describe('license text that is not an SPDX id (found by the schema check)', () => {
+  const comps = [
+    { name: 'a', version: '1', ecosystem: 'npm', license: 'MIT' },
+    { name: 'b', version: '1', ecosystem: 'npm', license: '(MIT OR Apache-2.0)' },
+    { name: 'c', version: '1', ecosystem: 'npm', license: 'SEE LICENSE IN LICENSE.txt' },
+  ];
+  const doc = { ...input, components: comps };
+  it('CycloneDX: id for a known id, expression for an expression, name for free text', () => {
+    const by = (n: string) => (toCycloneDx(doc) as any).components.find((c: any) => c.name === n).licenses;
+    expect(by('a')).toEqual([{ license: { id: 'MIT' } }]);
+    expect(by('b')).toEqual([{ expression: '(MIT OR Apache-2.0)' }]);
+    expect(by('c')).toEqual([{ license: { name: 'SEE LICENSE IN LICENSE.txt' } }]);
+  });
+  it('SPDX: a LicenseRef with its text for free text', () => {
+    const spdx = toSpdx(doc) as any;
+    const c = spdx.packages.find((p: any) => p.name === 'c');
+    expect(c.licenseDeclared).toBe('LicenseRef-SEE-LICENSE-IN-LICENSE.txt');
+    expect(spdx.hasExtractedLicensingInfos).toEqual([{ licenseId: 'LicenseRef-SEE-LICENSE-IN-LICENSE.txt', extractedText: 'SEE LICENSE IN LICENSE.txt', name: 'SEE LICENSE IN LICENSE.txt' }]);
+    expect(spdx.packages.find((p: any) => p.name === 'b').licenseDeclared).toBe('(MIT OR Apache-2.0)');
+    expect(toSpdx({ ...input, components: [comps[0]!] }) as any).not.toHaveProperty('hasExtractedLicensingInfos');
+  });
+});

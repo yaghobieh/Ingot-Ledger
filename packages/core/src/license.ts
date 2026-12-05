@@ -14,6 +14,27 @@ const ALIASES: Record<string, string> = {
   'bsd-2-clause': 'BSD-2-Clause', 'bsd-3-clause': 'BSD-3-Clause', 'bsd': 'BSD-3-Clause', 'unlicense': 'Unlicense', '0bsd': '0BSD', 'cc0-1.0': 'CC0-1.0',
 };
 
+const KNOWN_IDS = new Set([
+  ...Object.values(ALIASES),
+  'EPL-1.0', 'EPL-2.0', 'CDDL-1.0', 'CDDL-1.1', 'SSPL-1.0', 'MPL-1.1', 'BlueOak-1.0.0', 'Python-2.0', 'Zlib', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0',
+  'Artistic-2.0', 'BSL-1.0', 'WTFPL', 'OFL-1.1', 'Unicode-DFS-2016', 'Apache-1.1', 'AFL-3.0', 'GPL-2.0-with-classpath-exception',
+]);
+const KNOWN_LOWER = new Map([...KNOWN_IDS].map((id) => [id.toLowerCase(), id]));
+
+/** How a license text can be written in an SBOM: a known SPDX id, an SPDX expression of known ids, or free text that needs its own name. */
+export type LicenseText = { kind: 'id' | 'expression' | 'other'; value: string };
+export function licenseText(raw: string): LicenseText {
+  const text = normalizeLicense(raw);
+  const known = KNOWN_LOWER.get(text.toLowerCase());
+  if (known) return { kind: 'id', value: known };
+  if (/\s(?:AND|OR|WITH)\s/.test(text)) {
+    const tokens = text.split(/\s+(?:AND|OR|WITH)\s+|[()\s]+/).filter(Boolean);
+    const ok = tokens.every((t) => KNOWN_LOWER.has(t.replace(/\+$/, '').toLowerCase()) || /^[A-Za-z0-9.-]+-exception(?:-[A-Za-z0-9.]+)?$/.test(t));
+    if (ok) return { kind: 'expression', value: text };
+  }
+  return { kind: 'other', value: text };
+}
+
 /** Map what a package or header says ("GPLv3", "Apache 2.0") to an SPDX id. Unknown text comes back trimmed and unchanged. */
 export function normalizeLicense(raw: string): string {
   const text = raw.trim();
