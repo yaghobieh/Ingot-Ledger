@@ -1,7 +1,12 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, session, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { IngotAccountClient } from './auth';
 import { APP_NAME, aboutOptions, buildMenuTemplate } from './branding';
+import { registerIpc } from './ipc';
+import { AccountSession } from './session';
+import { SharedSessionStore } from './shared-session';
+import { EVENTS } from '../shared/ipc';
 
 // The name and icon every OS surface shows. Must run before `ready`: the name also decides the user data folder (the productName in package.json).
 app.setName(APP_NAME);
@@ -11,7 +16,7 @@ app.setAboutPanelOptions(aboutOptions(app.getVersion(), iconPath));
 const rendererIndex = join(__dirname, '..', 'renderer', 'index.html');
 const rendererUrl = pathToFileURL(rendererIndex).toString();
 
-export function isTrusted(url: string): boolean {
+function isTrusted(url: string): boolean {
   return url.split('#')[0] === rendererUrl;
 }
 
@@ -68,9 +73,18 @@ app.whenReady().then(() => {
       }),
     ),
   );
-  createWindow();
+  // Sign-in with the real Ingot account, shared with the other Ingot desktop apps of this OS user (~/.ingot/account). No OS secret store.
+  const account = new AccountSession(
+    new IngotAccountClient({ portalUrl: process.env.INGOT_PORTAL_URL, serverUrl: process.env.INGOT_SERVER_URL }),
+    new SharedSessionStore(),
+    (url) => shell.openExternal(url),
+  );
+  registerIpc(ipcMain, { session: account, isTrusted });
+  let win = createWindow();
+  // A sign-in or sign-out made in another Ingot app is followed here.
+  account.watch((state) => win.webContents.send(EVENTS.authChanged, state));
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) win = createWindow();
   });
 });
 
