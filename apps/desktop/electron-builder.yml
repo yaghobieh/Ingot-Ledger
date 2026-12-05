@@ -1,0 +1,68 @@
+# Installers for Ingot Ledger (IDEA-1426): macOS dmg + zip (arm64 and x64) and Windows NSIS (x64).
+# Nothing here publishes: CI builds with `--publish never` and uploads workflow artifacts only (docs/installers.md).
+appId: com.ingotide.ledger
+productName: Ingot Ledger
+copyright: Copyright © 2026 Ingot
+directories:
+  output: release
+  buildResources: build
+# The main process, the preload and the renderer are bundled by `pnpm build` (esbuild, vite), so no node_modules are shipped
+# and nothing is rebuilt here. Without this the pnpm workspace links would be copied into the app.
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+files:
+  - dist/**
+  - package.json
+  # The window icon on Windows and Linux (BrowserWindow `icon`); the .icns / .ico of the installers are build resources.
+  - build/icon.png
+  - '!**/node_modules/**'
+  - '!**/*.map'
+# One name per OS and arch, with no spaces, so parallel jobs never collide and URLs need no escaping.
+artifactName: Ingot-Ledger-${version}-${os}-${arch}.${ext}
+
+# Auto-update feed. electron-builder writes latest-mac.yml and latest.yml next to the installers (and app-update.yml into the
+# app). The release workflow bakes the channel with -c.publish.url=<DOWNLOADS>/channels/<stable|beta>; this URL is the stable one.
+# detectUpdateChannel is off so a 1.0.0-beta.1 build still writes latest*.yml (the channel is the folder, not the file name).
+detectUpdateChannel: false
+publish:
+  - provider: generic
+    url: https://downloads.ingotide.com/ledger/channels/stable
+    updaterCacheDirName: ingot-ledger-updater
+
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  # electron-builder never signs here (identity null). scripts/mac-sign.cjs signs every macOS build itself: ad-hoc without CSC_NAME
+  # (no hardened runtime, as Ingot IDE IDEA-1253), or with CSC_NAME plus build/entitlements.mac.plist and hardened runtime, then
+  # notarizes when the APPLE_* credentials are complete. Env vars only; see docs/installers.md.
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+afterPack: scripts/mac-sign.cjs
+dmg:
+  title: ${productName} ${version}
+  sign: false
+win:
+  icon: build/icon.ico
+  executableName: Ingot Ledger
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Ingot Ledger
+linux:
+  icon: build/icon.png
+  executableName: ingot-ledger
+  target: [AppImage]

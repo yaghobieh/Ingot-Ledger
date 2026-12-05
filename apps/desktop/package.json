@@ -1,0 +1,33 @@
+{
+  "name": "@ingot-ledger/desktop",
+  "productName": "Ingot Ledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ingot Ledger desktop app",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "build:main": "node scripts/bundle-main.mjs",
+    "build:renderer": "vite build",
+    "build": "pnpm build:main && pnpm build:renderer",
+    "dev": "pnpm build && electron .",
+    "dev:mac": "pnpm build && node scripts/dev-mac.mjs",
+    "start": "electron .",
+    "dist:mac": "pnpm build && electron-builder --mac dmg zip --arm64 --x64 --publish never",
+    "dist:win": "pnpm build && electron-builder --win nsis --x64 --publish never",
+    "dist:dir": "pnpm build && electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "@ingot-ledger/core": "workspace:*",
+    "@ingot-ledger/ui": "workspace:*",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "42.11.18",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.0.0"
+  }
+}
