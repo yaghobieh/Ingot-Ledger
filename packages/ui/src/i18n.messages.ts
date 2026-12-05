@@ -119,6 +119,13 @@ export const ROWS: readonly Row[] = [
   ['Sign-in was cancelled.', 'Se canceló el inicio de sesión.', 'הכניסה בוטלה.'],
   ['Sign-in took too long. Try again.', 'El inicio de sesión tardó demasiado. Inténtalo de nuevo.', 'הכניסה לקחה יותר מדי זמן. נסו שוב.'],
   ['Sign-in did not finish. Try again.', 'El inicio de sesión no terminó. Inténtalo de nuevo.', 'הכניסה לא הושלמה. נסו שוב.'],
+  ['Opening Ledger…', 'Abriendo Ledger…', 'פותח את Ledger…'],
+  // Empty and missing
+  ['Skip to content', 'Saltar al contenido', 'דילוג לתוכן'],
+  ['No changes yet', 'Todavía no hay cambios', 'עדיין אין שינויים'],
+  ['AI-made changes show up here once they are recorded.', 'Los cambios hechos con IA aparecen aquí cuando se registran.', 'שינויים שנעשו בבינה מלאכותית יופיעו כאן אחרי שיירשמו.'],
+  ['Change not found', 'Cambio no encontrado', 'השינוי לא נמצא'],
+  ['This change is not in your record. It may be outside the repositories you can see.', 'Este cambio no está en tu registro. Puede estar fuera de los repositorios que puedes ver.', 'השינוי הזה אינו ברשומה שלך. ייתכן שהוא מחוץ למאגרים שאתם יכולים לראות.'],
   // Banner above the page
   ['Reading your records…', 'Leyendo tus registros…', 'קורא את הרשומות שלך…'],
   ['Ledger is not turned on for your account yet. You are seeing sample data.', 'Ledger aún no está activado para tu cuenta. Estás viendo datos de ejemplo.', 'Ledger עדיין לא מופעל בחשבון שלך. אתם רואים נתוני דוגמה.'],

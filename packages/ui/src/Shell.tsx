@@ -48,6 +48,9 @@ export function Shell({ active, org, chainOk, account, onSignOut, theme, onTheme
   const locale: Locale = useLocale();
   return (
     <div className="lg-app" dir={dirOf(locale)}>
+      <button type="button" className="lg-skip" onClick={() => document.getElementById('lg-main')?.focus()}>
+        {t('Skip to content')}
+      </button>
       <nav className="lg-side" aria-label="Ledger">
         <div className="lg-side__brand">
           <Logo />
@@ -87,7 +90,7 @@ export function Shell({ active, org, chainOk, account, onSignOut, theme, onTheme
           {chainOk ? t('Record intact') : t('Record broken')}
         </div>
       </nav>
-      <main className="lg-page" aria-busy={notice === 'loading' ? 'true' : undefined}>
+      <main id="lg-main" tabIndex={-1} className="lg-page" aria-busy={notice === 'loading' ? 'true' : undefined}>
         {notice && NOTICE[notice] ? (
           <p className="lg-banner" role="status">
             {t(NOTICE[notice]!)}

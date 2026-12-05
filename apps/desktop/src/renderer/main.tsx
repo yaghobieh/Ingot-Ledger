@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LocaleProvider, SignInScreen } from '@ingot-ledger/ui';
+import { LocaleProvider, SignInScreen, SplashScreen } from '@ingot-ledger/ui';
 import '@ingot-ledger/ui/styles.css';
 import { Screens } from './Screens';
 import { parseRoute } from './route';
@@ -26,7 +26,13 @@ function App() {
   const { theme, setTheme } = useTheme();
   const lang = useLocalePref();
   const ledger = useLedgerData(window.ledger, auth.state?.signedIn ? (auth.state.account ?? 'signed-in') : undefined);
-  if (!auth.state) return null;
+  if (!auth.state) {
+    return (
+      <LocaleProvider locale={lang.locale}>
+        <SplashScreen />
+      </LocaleProvider>
+    );
+  }
   return (
     <LocaleProvider locale={lang.locale}>
       {auth.state.signedIn ? (

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE } from '@ingot-ledger/core';
-import { ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen } from '@ingot-ledger/ui';
+import { ChangeMissing, ChangeScreen, DEFAULT_INCLUDE, LicensesScreen, OverviewScreen, ReportsScreen, Shell, SignInScreen, SplashScreen } from '@ingot-ledger/ui';
 
 const noop = () => undefined;
 
@@ -192,5 +192,34 @@ describe('what the person is told about the data (screen readers too)', () => {
     const html = renderToStaticMarkup(<SignInScreen busy onSignIn={noop} />);
     expect(html).toMatch(/role="status"[^>]*>Finish the sign-in/);
     expect(html).toContain('aria-busy="true"');
+  });
+});
+
+describe('keyboard and missing pages', () => {
+  it('has a skip link before the sidebar and a page the focus can move to', () => {
+    const html = renderToStaticMarkup(<Shell active="overview" org="acme" chainOk><p>x</p></Shell>);
+    expect(html.indexOf('lg-skip')).toBeLessThan(html.indexOf('lg-side'));
+    expect(html).toContain('Skip to content');
+    expect(html).toMatch(/<main id="lg-main" tabindex="-1"/);
+  });
+  it('a change that is not there, and an empty record, say so instead of showing another page', () => {
+    expect(renderToStaticMarkup(<ChangeMissing empty={false} />)).toContain('Change not found');
+    expect(renderToStaticMarkup(<ChangeMissing empty />)).toContain('No changes yet');
+    expect(renderToStaticMarkup(<ChangeMissing empty />)).toContain('href="#/overview"');
+  });
+});
+
+describe('first start', () => {
+  it('shows a status while the app asks who is signed in, never a blank window', () => {
+    const html = renderToStaticMarkup(<SplashScreen />);
+    expect(html).toMatch(/role="status"[^>]*>Opening Ledger…/);
+    expect(html).toContain('aria-busy="true"');
+  });
+});
+
+describe('high contrast', () => {
+  it('has rules for forced colors so the chosen option and the on switch stay visible', () => {
+    const css = readFileSync(fileURLToPath(new URL('../src/styles.css', import.meta.url)), 'utf8');
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*aria-pressed='true'\][\s\S]*Highlight/);
   });
 });
