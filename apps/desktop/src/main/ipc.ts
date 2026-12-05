@@ -14,6 +14,7 @@ export interface LedgerHandlers {
   load(): Promise<LoadResult>;
   exportSbom(repo: string): Promise<ExportResult>;
   exportReport(request: ExportReportRequest): Promise<ExportResult>;
+  showExported(): Promise<boolean>;
 }
 
 export function registerIpc(ipc: IpcMainLike, deps: { session: AccountSession; ledger: LedgerHandlers; isTrusted: (url: string) => boolean }): void {
@@ -30,6 +31,7 @@ export function registerIpc(ipc: IpcMainLike, deps: { session: AccountSession; l
   ipc.handle(IPC.dataLoad, guard(() => deps.ledger.load()));
   // The renderer is untrusted: its arguments are checked here, not assumed.
   ipc.handle(IPC.exportSbom, guard((repo) => (typeof repo === 'string' && repo.length > 0 && repo.length < 300 ? deps.ledger.exportSbom(repo) : Promise.reject(new Error('Invalid repository.')))));
+  ipc.handle(IPC.showExported, guard(() => deps.ledger.showExported()));
   ipc.handle(IPC.exportReport, guard((req) => {
     const r = req as Partial<ExportReportRequest> | null;
     if (!r || typeof r.repo !== 'string' || r.repo.length === 0 || r.repo.length >= 300 || typeof r.includeSbom !== 'boolean' || (r.pdf !== undefined && typeof r.pdf !== 'boolean')) return Promise.reject(new Error('Invalid export request.'));

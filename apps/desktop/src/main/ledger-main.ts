@@ -17,6 +17,8 @@ export interface LedgerMainDeps {
   dialogs: Dialogs;
   signer: ReportSigner;
   now?: () => number;
+  /** Shows a file in Finder / File Explorer (Electron's `shell.showItemInFolder`). */
+  reveal?: (path: string) => void;
 }
 
 /**
@@ -27,6 +29,14 @@ export function createLedgerHandlers(deps: LedgerMainDeps): LedgerHandlers {
   const now = deps.now ?? Date.now;
   let last: LoadResult['source'] = 'sample';
   let plan: LedgerEntitlementsInfo | undefined;
+  // The files of the last successful export, and only those, can be shown: the renderer never names a path.
+  let exported: string[] = [];
+  const remember = async (run: Promise<ExportResult>): Promise<ExportResult> => {
+    exported = [];
+    const result = await run;
+    if (result.ok) exported = [...result.files];
+    return result;
+  };
   const common = () => ({ dialogs: deps.dialogs, api: deps.api, signer: deps.signer, now, isSample: () => last === 'sample', entitlements: () => plan });
   return {
     async load() {
@@ -35,7 +45,13 @@ export function createLedgerHandlers(deps: LedgerMainDeps): LedgerHandlers {
       plan = result.data.entitlements;
       return result;
     },
-    exportSbom: (repo): Promise<ExportResult> => runExportSbom(repo, common()),
-    exportReport: (request): Promise<ExportResult> => runExportReport(request, common()),
+    exportSbom: (repo): Promise<ExportResult> => remember(runExportSbom(repo, common())),
+    exportReport: (request): Promise<ExportResult> => remember(runExportReport(request, common())),
+    async showExported() {
+      const file = exported[exported.length - 1];
+      if (!file || !deps.reveal) return false;
+      deps.reveal(file);
+      return true;
+    },
   };
 }

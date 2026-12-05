@@ -21,6 +21,8 @@ export interface ExportStatus {
   /** What happened last, in plain words. */
   message?: string;
   error?: boolean;
+  /** Files were written, so "Show in Finder" has something to show. */
+  canReveal?: boolean;
 }
 
 export interface ReportsScreenProps {
@@ -34,10 +36,13 @@ export interface ReportsScreenProps {
   /** Without it the downloads stay off (the preview and the tests). */
   onExport?: (kind: ExportKind) => void;
   exporting?: ExportStatus;
+  /** Show the file just exported in Finder / File Explorer; `platform` is the system (darwin, win32, ...) and words the button. */
+  onReveal?: () => void;
+  platform?: string;
 }
 
 /** A signed record for audits, customers and due diligence: what goes in, and a preview of the first page. */
-export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, onExport, exporting }: ReportsScreenProps) {
+export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, onExport, exporting, onReveal, platform }: ReportsScreenProps) {
   const t = useT();
   const r = data.report;
   const canExport = Boolean(onExport) && !data.sample && !exporting?.busy && (data.repos?.length ?? 0) > 0;
@@ -119,6 +124,14 @@ export function ReportsScreen({ data, range, include, onInclude, repo, onRepo, o
           {exporting?.message ? (
             <p className="lg-note" role={exporting.error ? 'alert' : 'status'}>
               {tServerMessage(t, exporting.message)}
+              {exporting.canReveal && onReveal ? (
+                <>
+                  {' '}
+                  <button type="button" className="lg-banner__retry" onClick={onReveal}>
+                    {t(platform === 'darwin' ? 'Show in Finder' : platform === 'win32' ? 'Show in File Explorer' : 'Show in folder')}
+                  </button>
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>

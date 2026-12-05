@@ -8,6 +8,7 @@ export const IPC = {
   dataLoad: 'ledger:load',
   exportSbom: 'ledger:export-sbom',
   exportReport: 'ledger:export-report',
+  showExported: 'ledger:show-exported',
 } as const;
 
 /** Pushed from the main process to the renderer (not request/response). */
@@ -48,6 +49,8 @@ export interface LedgerBridge {
     load(): Promise<LoadResult>;
     exportSbom(repo: string): Promise<ExportResult>;
     exportReport(request: ExportReportRequest): Promise<ExportResult>;
+    /** Shows the file just exported in Finder / File Explorer. Takes no path: the main process remembers what it wrote, so the renderer cannot ask for any other file. False when nothing was exported. */
+    showExported(): Promise<boolean>;
   };
   platform: string;
   version: string;
