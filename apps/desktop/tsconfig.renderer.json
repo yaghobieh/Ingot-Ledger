@@ -12,5 +12,6 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["src/renderer", "src/shared", "../../packages/ui/src", "../../packages/core/src"]
+  "include": ["src/renderer", "src/shared", "../../packages/ui/src", "../../packages/core/src"],
+  "exclude": ["../../packages/core/src/report.ts"]
 }
