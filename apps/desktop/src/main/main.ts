@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, session, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { IngotAccountClient } from './auth';
+import { IngotAccountClient, accountUrls } from './auth';
 import { APP_NAME, aboutOptions, buildMenuTemplate } from './branding';
 import { chooseSigner } from './exports';
 import { registerIpc } from './ipc';
@@ -77,7 +77,7 @@ app.whenReady().then(() => {
     ),
   );
   // Sign-in with the real Ingot account, shared with the other Ingot desktop apps of this OS user (~/.ingot/account). No OS secret store.
-  const accountClient = new IngotAccountClient({ portalUrl: process.env.INGOT_PORTAL_URL, serverUrl: process.env.INGOT_SERVER_URL });
+  const accountClient = new IngotAccountClient(accountUrls(process.env, app.isPackaged));
   const account = new AccountSession(accountClient, new SharedSessionStore(), (url) => shell.openExternal(url));
   // Records come from ingot-server with the same account. They are read only when the server has Ledger turned on for it; otherwise the sample stays.
   const ledgerApi = new LedgerApi({ baseUrl: accountClient.serverUrl, token: () => account.accessToken(), fetch });

@@ -16,6 +16,16 @@ export const IDE_GRANT_TYPES = { authorizationCode: 'authorization_code', refres
 export const PKCE_METHOD = 'S256';
 export const DEFAULT_PORTAL_URL = 'https://www.ingotide.com';
 export const DEFAULT_SERVER_URL = 'https://ingot-server.fly.dev';
+
+/**
+ * Where to sign in and read records. An installed app always uses the baked-in addresses: a person needs no setting, and a stray variable in
+ * their shell cannot send their sign-in elsewhere. Developers (unpackaged runs) can point it at a local server with INGOT_PORTAL_URL / INGOT_SERVER_URL.
+ */
+export function accountUrls(env: Readonly<Record<string, string | undefined>>, packaged: boolean): { portalUrl?: string; serverUrl?: string } {
+  if (packaged) return {};
+  const pick = (v: string | undefined) => v?.trim() || undefined;
+  return { portalUrl: pick(env.INGOT_PORTAL_URL), serverUrl: pick(env.INGOT_SERVER_URL) };
+}
 export const CLIENT_NAME = 'Ingot Ledger';
 const CALLBACK_PATH = '/callback';
 const REQUEST_TIMEOUT_MS = 30_000;
