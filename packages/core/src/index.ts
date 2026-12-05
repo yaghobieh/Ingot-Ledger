@@ -4,3 +4,4 @@ export const PRODUCT = { name: 'Ingot Ledger', short: 'Ledger', tagline: 'Every 
 export * from './model.js';
 export * from './rules.js';
 export { SAMPLE } from './sample.js';
+export * from './license.js';
