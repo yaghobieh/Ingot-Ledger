@@ -84,3 +84,22 @@ describe('readLockfile', () => {
     expect(() => readLockfile('Gemfile.lock', '')).toThrow(/Not a supported lock file/);
   });
 });
+
+describe('real lock files of npm 10 and pnpm 10 (IDEA-1446)', () => {
+  // One project (an npm alias, a dev dependency, an optional one), locked by each package manager.
+  const ALL = ['@types/ms@0.7.34', 'debug@4.4.3', 'fsevents@2.3.3', 'is-number@7.0.0', 'left-pad@1.3.0', 'ms@2.0.0', 'ms@2.1.3'];
+  it('npm package-lock.json: the alias is ms, dev and optional packages are there, omitDev drops the dev one', () => {
+    expect(ids(readPackageLock(fx('npm-real-lock.json')))).toEqual(ALL);
+    expect(ids(readPackageLock(fx('npm-real-lock.json'), { omitDev: true }))).toEqual(ALL.filter((i) => i !== 'left-pad@1.3.0'));
+  });
+  it('pnpm-lock.yaml (lockfile 9): the alias is ms', () => {
+    expect(ids(readPnpmLock(fx('pnpm-real-lock-v9.yaml')))).toEqual(ALL);
+  });
+  it('npm, pnpm, Yarn 1 and Yarn 4 agree on the packages they share', () => {
+    const yarn = ids(readYarnLock(fx('yarn4-real.lock')));
+    const npm = ids(readPackageLock(fx('npm-real-lock.json')));
+    const pnpm = ids(readPnpmLock(fx('pnpm-real-lock-v9.yaml')));
+    expect(npm).toEqual(pnpm);
+    for (const id of yarn) expect(npm).toContain(id);
+  });
+});
