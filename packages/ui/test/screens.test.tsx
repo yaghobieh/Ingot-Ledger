@@ -366,3 +366,18 @@ describe('deciding on a finding (IDEA-1492)', () => {
     expect(html([f('open', { decidedBy: 'lee@acme.com' })], false)).not.toContain('by lee@acme.com');
   });
 });
+
+describe('the Licenses tabs show who decided and why (IDEA-1497)', () => {
+  const base = { id: 'f', title: 'Pull request #7', repo: 'acme/shop', path: 'src/a.ts', changeId: 'acme-shop-1', license: 'GPL-3.0-only', match: 100, source: 'declared in the file header' };
+  const decided = { decidedBy: 'lee@acme.com', decidedAt: '2026-12-05T11:00:00Z', note: 'LEGAL-42: internal tool only' };
+  it('Accepted lists the person, the time and the note', () => {
+    const h = renderToStaticMarkup(<LicensesScreen findings={[{ ...base, state: 'accepted', ...decided }]} filter="accepted" onFilter={noop} real />);
+    expect(h).toContain('Accepted by lee@acme.com on');
+    expect(h).toContain('LEGAL-42: internal tool only');
+  });
+  it('Rewritten says so, and an open finding or the sample shows no decision line', () => {
+    expect(renderToStaticMarkup(<LicensesScreen findings={[{ ...base, state: 'rewritten', ...decided }]} filter="rewritten" onFilter={noop} real />)).toContain('Marked rewritten by lee@acme.com');
+    expect(renderToStaticMarkup(<LicensesScreen findings={[{ ...base, state: 'open', ...decided }]} filter="open" onFilter={noop} real />)).not.toContain('by lee@acme.com');
+    expect(renderToStaticMarkup(<LicensesScreen findings={SAMPLE.findings} filter="accepted" onFilter={noop} />)).not.toContain(' by ');
+  });
+});
